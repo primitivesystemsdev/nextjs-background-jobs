@@ -1,0 +1,9 @@
+# Working on private exports
+
+Use Node 24.20+ on the 24.x line and npm 11. Review the [setup and release pins](README.md#run-locally). Run `npm ci --ignore-scripts` then `npm run check` before using the demo. Run `npm test` for an offline check after a verified build.
+
+- Keep credentials and source reads outside the job. The [workload checklist](.agents/skills/primitive-background-jobs/SKILL.md) covers when to use an existing networked worker.
+- Preserve the owner check in `app/api/exports/route.ts`, including on retry and download. Never replace a request key after an ambiguous response.
+- Check for a queued receipt before completion. The test restarts both processes twice, recovers a single 4,107-byte file and checks HTTP 409 while queued, 404 for another session and 502 for damaged bytes.
+- Bind only to loopback. Leave `.receipts/`, credentials and downloaded files out of commits. Use synthetic data. Local results do not establish hosted delivery, latency or cost.
+- The optional docs connector is off by default. No remote tool, cloud account or deployment is needed for the recovery test.

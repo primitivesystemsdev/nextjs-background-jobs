@@ -1,0 +1,33 @@
+{
+  "name": "primitive-nextjs-private-export",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 4470",
+    "worker": "node worker.mjs",
+    "test": "node verify.mjs",
+    "dev": "npm run validate && node dev.mjs",
+    "validate": "primitivectl validate jobs/report.ts --json",
+    "check": "npm run verify:tools && npm run validate && npm run build && npm test",
+    "verify:tools": "node verify-tools.mjs"
+  },
+  "engines": {
+    "node": ">=24.20.0 <25"
+  },
+  "dependencies": {
+    "@primitivesystems/sdk": "https://primitivesystems.dev/releases/0.2.0/primitivesystems-sdk-0.2.0.tgz",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@primitivesystems/cli": "https://primitivesystems.dev/releases/0.2.0/primitivesystems-cli-0.2.0.tgz",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,47 @@
+# Next.js background jobs with private CSV downloads
+
+A customer starts a sales export and closes the tab. The server restarts. When they come back, the same request still produces one file, and another browser session cannot download it.
+
+This App Router starter uses the [Primitive TypeScript SDK](https://github.com/primitivesystemsdev/typescript-sdk), a loopback worker and two SQLite databases. The worker accepts the request before it generates the file. No signup, cloud key or payment is required.
+
+## Run locally
+
+Use **Node 24.20+ on the 24.x line** and npm 11 on macOS or Linux. [Create a repository from this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it directly.
+
+```sh
+git clone https://github.com/primitivesystemsdev/nextjs-background-jobs.git
+cd nextjs-background-jobs
+npm ci --ignore-scripts
+npm run check
+npm run dev
+```
+
+Open [127.0.0.1:4470](http://127.0.0.1:4470). Choose **Generate CSV** and then **Verify and download**. Check the first three rows against the preview. Refresh the page to see the saved receipt. Stop with Ctrl+C.
+
+`npm run check` fetches the [release verifier](verify-tools.mjs), checks its pinned digest, verifies the installed SDK and CLI against the signed release, validates [the job](jobs/report.ts), builds Next.js and runs the recovery test. Compare the pins with the [installation guide](https://primitivesystems.dev/docs/install). If verification fails, stop. Once verified and built, `npm test` uses loopback only and temporary storage.
+
+## Break the connection after acceptance
+
+Stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Generate a fresh export. The worker commits the request and drops the connection. Restart with `npm run dev` and reload in the same browser. Choose **Recover request** to retrieve the original run. Generating another export would create a new request.
+
+| What the automated test does | Expected result |
+| --- | --- |
+| Pause processing, lose the response and restart both processes | One queued row. The requesting browser can recover its run ID. |
+| Download too soon or use a different session | HTTP 409 while queued. HTTP 404 for a different session. |
+| Restart both processes again with processing enabled | One conditional write and a 4,107-byte CSV with the expected SHA-256. |
+| Replace the file with incorrect bytes of the same length | HTTP 502. No file is returned. |
+
+## Adapt it to your app
+
+- [The route](app/api/exports/route.ts) records the owner and request ID before submitting. Keep the same input and idempotency key on recovery. Persist the input snapshot, target project and job version when replacing the fixed sample.
+- [The worker](worker.mjs) schedules queued rows again on startup. The 1.5-second delay makes the pending state visible. A restart can repeat a calculation. A conditional update protects the result. For external effects, enforce uniqueness at their destination.
+- [The page](app/page.tsx) checks status separately from download. The server checks ownership, completion, file size and digest before returning any bytes. Change the [manifest](jobs/report.json), job, preview and [test expectations](verify.mjs) together.
+- For real users, replace the local cookie and SQLite with authenticated sessions, shared durable storage, expiry and quotas. [See a Postgres implementation with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter). Keep database reads and credentials on the server. [Check workload limits](https://primitivesystems.dev/limits) before choosing a hosted worker.
+
+Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local data stays in `.receipts/` until you remove it. This demo measures local recovery only. Do not expose it to the internet.
+
+## Coding agents
+
+Read [AGENTS.md](AGENTS.md) and the [included workload skill](.agents/skills/primitive-background-jobs/SKILL.md). The skill helps decide when to keep an existing queue. To opt into the read-only docs server, review [.mcp.json.example](.mcp.json.example) and [your client's setup and privacy instructions](https://github.com/primitivesystemsdev/examples/blob/main/docs/mcp-clients.md). Merge the entry into your project configuration only if needed. Never include customer data or secrets in queries.
+
+[MIT license](LICENSE) · [More examples](https://github.com/primitivesystemsdev/examples) · [Hosted retry demo](https://primitivesystems.dev/try)

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "primitiveDocs": {
+      "type": "http",
+      "url": "https://primitivesystems.dev/mcp"
+    }
+  }
+}

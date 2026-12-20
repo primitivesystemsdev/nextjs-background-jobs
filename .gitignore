@@ -1,0 +1,9 @@
+node_modules/
+.env*
+.primitivectl/
+*.csv
+.next/
+.receipts/
+next-env.d.ts
+*.tsbuildinfo
+.mcp.json

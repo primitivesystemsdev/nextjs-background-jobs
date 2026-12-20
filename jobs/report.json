@@ -1,0 +1,15 @@
+{
+  "name": "report",
+  "timeoutSeconds": 120,
+  "maxAttempts": 3,
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "accountId": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "month": { "type": "string", "minLength": 7, "maxLength": 7 },
+      "retryAfterWrite": { "type": "boolean" }
+    },
+    "required": ["accountId", "month"],
+    "additionalProperties": false
+  }
+}
