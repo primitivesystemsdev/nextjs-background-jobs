@@ -136,17 +136,41 @@ export async function GET(req: NextRequest) {
     if (run.id !== row.run || run.job !== "report") return respond(502);
     if (!req.nextUrl.searchParams.has("file"))
       return respond(200, { status: run.status, run: run.id });
-    const files =
-      run.artifacts?.filter(
-        (f) => f.name === "report.csv" && f.contentType === "text/csv",
-      ) ?? [];
+    if (run.status !== "succeeded") return respond(409);
+    const artifactId = (run.output as { artifactId?: unknown } | null)
+      ?.artifactId;
     if (
-      run.status !== "succeeded" ||
-      files.length !== 1 ||
-      files[0].size > 52428800
+      typeof artifactId !== "string" ||
+      !/^art_[a-f0-9]{32}$/.test(artifactId) ||
+      !Array.isArray(run.artifacts)
     )
-      return respond(409);
-    const bytes = await jobs.artifacts.downloadVerified(files[0]);
+      return respond(502, {
+        error: "Missing or invalid result. Restart the updated demo worker.",
+      });
+    const missing = () => respond(410, { error: "Report missing or expired." });
+    const files = run.artifacts.filter((f) => f?.id === artifactId);
+    if (!files.length) return missing();
+    const file = files[0];
+    // This fixed demo has an independently known answer (see verify.mjs).
+    if (
+      files.length !== 1 ||
+      file.name !== "report.csv" ||
+      file.contentType !== "text/csv" ||
+      file.size !== 4107 ||
+      file.digest !==
+        "a1e1d2a5788c23148cd3930e70b642c2d6afdb9bd4b43159907876879cd99ace"
+    )
+      return respond(502);
+    // The local fixture retains its single file until manual cleanup.
+    if (file.expiresAt !== undefined && typeof file.expiresAt !== "string")
+      return respond(502);
+    const expiry =
+      file.expiresAt === undefined ? Infinity : Date.parse(file.expiresAt);
+    if (Number.isNaN(expiry)) return respond(502);
+    if (expiry <= Date.now()) return missing();
+    const bytes = await jobs.artifacts.downloadVerified(file);
+    if (owned(db, id, user)?.run !== row.run) return respond(404);
+    if (expiry <= Date.now()) return missing();
     return new Response(new Uint8Array(bytes), {
       headers: {
         ...privateHeaders,

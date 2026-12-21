@@ -17,28 +17,34 @@ db.exec(
 const auth = randomBytes(32).toString("hex");
 const port = Number(process.env.DEMO_WORKER_PORT || 4471);
 const uid = (what) => what + "_" + randomBytes(16).toString("hex");
-const trial = async () => {
+const trial = async (file) => {
   const input = job.input.parse({ accountId: "demo", month: "2026-11" });
   let csv = "";
-  await job.run(input, {
+  const output = await job.run(input, {
     attempt: 1,
     signal: new AbortController().signal,
     log() {},
     async progress() {},
     artifacts: {
-      async put(_name, chunks) {
+      async put(name, chunks, type) {
+        if (name !== "report.csv" || type !== "text/csv")
+          throw Error("Unexpected report format");
         for await (const chunk of chunks) csv += chunk;
-        return { id: "generated" };
+        return { id: file };
       },
     },
   });
+  if (output?.artifactId !== file) throw Error("Unexpected report file");
   return Buffer.from(csv);
 };
 // The queue and the promoted file share one row. A restart can recompute
 // unfinished work, but only one conditional update can promote the result.
 async function finish(run) {
   try {
-    const csv = await trial();
+    const { file } = db
+      .prepare("SELECT file FROM receipts WHERE run=?")
+      .get(run);
+    const csv = await trial(file);
     db.prepare(
       "UPDATE receipts SET bytes=?, digest=?, status='succeeded', writes=writes+1 WHERE run=? AND status='queued'",
     ).run(csv, hash("sha256", csv), run);
@@ -109,6 +115,7 @@ const http = createServer(async (req, res) => {
           id: row.run,
           job: "report",
           status: "succeeded",
+          output: { artifactId: row.file },
           artifacts: [
             {
               id: row.file,
