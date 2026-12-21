@@ -6,7 +6,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1 -p 4470",
     "worker": "node worker.mjs",
-    "test": "node verify.mjs",
+    "test": "node --test reader.test.mjs && node verify.mjs",
     "dev": "npm run validate && node dev.mjs",
     "validate": "primitivectl validate jobs/report.ts --json",
     "check": "npm run verify:tools && npm run validate && npm run build && npm test",
