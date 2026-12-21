@@ -8,17 +8,19 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 Use **Node 24.20+ on the 24.x line** and npm 11 on macOS or Linux. [Create a repository from this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it directly.
 
+Before running the commands, check the publisher fingerprint and verifier digest in [verify-tools.mjs](verify-tools.mjs) against the [installation guide](https://primitivesystems.dev/docs/install) and an independent trusted source. If you already cloned your own copy, open its directory and start at `npm ci`.
+
 ```sh
-git clone https://github.com/primitivesystemsdev/nextjs-background-jobs.git
-cd nextjs-background-jobs
-npm ci --ignore-scripts
-npm run check
+git clone https://github.com/primitivesystemsdev/nextjs-background-jobs.git &&
+cd nextjs-background-jobs &&
+npm ci --ignore-scripts &&
+npm run check &&
 npm run dev
 ```
 
 Open [127.0.0.1:4470](http://127.0.0.1:4470). Choose **Generate CSV** and then **Verify and download**. Check the first three rows against the preview. Refresh the page to see the saved receipt. Stop with Ctrl+C.
 
-`npm run check` fetches the [release verifier](verify-tools.mjs), checks its pinned digest, verifies the installed SDK and CLI against the signed release, validates [the job](jobs/report.ts), builds Next.js and runs the recovery test. Compare the pins with the [installation guide](https://primitivesystems.dev/docs/install). If verification fails, stop. Once verified and built, `npm test` uses loopback only and temporary storage.
+`npm run check` fetches the [release verifier](verify-tools.mjs), checks its pinned digest, verifies the installed SDK and CLI against the signed release, validates [the job](jobs/report.ts), builds Next.js and runs the recovery test. If any step fails, stop before starting the app. Once verified and built, `npm test` uses loopback only and temporary storage.
 
 ## Break the connection after acceptance
 
