@@ -6,6 +6,8 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 ## Run locally
 
+**Using npm 12?** [Run the same export and recovery exercise with packages from npm](registry/README.md). The separate app uses the registry SDK. Choose the npm 11 setup below for signed SDK and CLI archives with job validation.
+
 Use **Node 24.20+ on the 24.x line** and npm 11 on macOS or Linux. [Create a repository from this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it directly.
 
 Before running the commands, check the publisher fingerprint and verifier digest in [verify-tools.mjs](verify-tools.mjs) against the [installation guide](https://primitivesystems.dev/docs/install) and an independent trusted source. If you already cloned your own copy, open its directory and start at `npm ci`.
@@ -24,9 +26,9 @@ Open [127.0.0.1:4470](http://127.0.0.1:4470). Choose **Generate CSV** and then *
 
 ### Why did npm ci stop with EALLOWREMOTE?
 
-The lockfile pins two signed archives from `primitivesystems.dev`. [npm 12](https://docs.npmjs.com/cli/v12/using-npm/config/#allow-remote) rejects these URL dependencies by default. Check `npm --version` locally and in CI. We verified the starter with npm 11.19.0. Keep your team’s installation policy in place. If it excludes remote archives, stop here.
+The lockfile pins two signed archives from `primitivesystems.dev`. [npm 12](https://docs.npmjs.com/cli/v12/using-npm/config/#allow-remote) rejects these URL dependencies by default. Check `npm --version` locally and in CI. We verified the starter with npm 11.19.0. Keep your team’s installation policy in place. If it excludes remote archives, stop the root install and use the [separate registry example](registry/README.md).
 
-For a server calling an **already deployed job**, the [registry SDK](https://github.com/primitivesystemsdev/typescript-sdk#install-in-an-application) installs separately. Substituting it here would break the starter’s imports and signed lockfile check.
+For a server calling an **already deployed job**, the [registry SDK](https://github.com/primitivesystemsdev/typescript-sdk#install-in-an-application) installs separately. Changing only the package name in this checkout would break the starter’s imports and signed lockfile check.
 
 After verification, run `./node_modules/.bin/primitivectl validate --help --json` to check the local command. Expect `"version":"0.2.0"` and `"operation":"validate"`. An unknown command can return general help with exit code zero. This starter uses `npm test` for the recovery exercise. The 0.2.0 CLI has no `test` command.
 
