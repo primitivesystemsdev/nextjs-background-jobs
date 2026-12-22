@@ -1,6 +1,8 @@
 # Working on private exports
 
-Use Node 24.20+ on the 24.x line and npm 11. Review the [setup and release pins](README.md#run-locally). Run `npm ci --ignore-scripts` then `npm run check` before using the demo. Run `npm test` for an offline check after a verified build.
+Use Node 24.20+ on the 24.x line. For npm 12 or a project that excludes URL packages, follow the [separate registry setup](registry/README.md) outside any workspace. It omits CLI validation. Keep the signed root lockfile intact.
+
+For the root app use npm 11. Review the [setup and release pins](README.md#run-locally). Run `npm ci --ignore-scripts` then `npm run check` before using the demo. Run `npm test` for an offline check after a verified build.
 
 - Keep credentials and source reads outside the job. The [workload checklist](.agents/skills/primitive-background-jobs/SKILL.md) covers when to use an existing networked worker.
 - Preserve the owner check in `app/api/exports/route.ts`, including on retry and download. Never replace a request key after an ambiguous response.
