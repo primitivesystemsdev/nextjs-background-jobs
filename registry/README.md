@@ -33,4 +33,6 @@ The recovery test restarts the web app and a local worker after a lost reply. It
 
 Open [127.0.0.1:4470](http://127.0.0.1:4470), choose **Generate CSV**, then **Verify and download**. Stop with Ctrl+C. To lose the first reply, start with `DEMO_DROP_FIRST=1 npm run dev`, generate a new export and stop. Restart with `npm run dev` and select **Recover request** in the same browser.
 
+If the local worker rejects the only attempt before queueing it, the page shows **Request rejected**. Check the demo input. If a reply was lost or attempts overlapped, keep the original ID. [How the route handles retries](https://github.com/primitivesystemsdev/nextjs-background-jobs#when-should-i-stop-retrying).
+
 Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local exports stay in `.receipts/`. Use synthetic data. [Production considerations](https://github.com/primitivesystemsdev/nextjs-background-jobs#adapt-it-to-your-app) include authentication, shared storage, expiry and quotas.

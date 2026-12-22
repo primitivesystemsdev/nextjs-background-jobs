@@ -43,6 +43,12 @@ Stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Generate 
 | Restart both processes again with processing enabled | One conditional write and a 4,107-byte CSV with the expected SHA-256. |
 | Replace the file with incorrect bytes of the same length | HTTP 502. No file is returned. |
 
+### When should I stop retrying?
+
+The local worker returns 422 before queueing an invalid request. If that was the only attempt, the page shows **Request rejected**. Correct the demo input before creating a new export. Repeating the rejected request leaves the worker alone.
+
+A rejection on a later attempt cannot tell you what happened to the original. Keep its ID and use **Recover request** after resolving the problem. The same rule applies to overlapping attempts and saved requests from older versions. A saved run takes priority over a late error. See [the route tests](reader.test.mjs). Check your own service’s acceptance and retry rules before using this approach.
+
 ## Adapt it to your app
 
 - [The route](app/api/exports/route.ts) records the owner and request ID before submitting. Keep the same input and idempotency key on recovery. Persist the input snapshot, target project and job version when replacing the fixed sample.

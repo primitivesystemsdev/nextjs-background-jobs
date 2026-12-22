@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-type Item = { id: string; run: string | null; created: number };
+type Item = {
+  id: string;
+  run: string | null;
+  created: number;
+  rejected: number;
+};
 const api = "/api/exports";
 
 function Result({ id }: { id: string }) {
@@ -144,7 +149,13 @@ export default function Page() {
         {items.map((item) => (
           <article key={item.id}>
             <div>
-              <b>{item.run ? "report.csv" : "Confirmation missing"}</b>
+              <b>
+                {item.run
+                  ? "report.csv"
+                  : item.rejected
+                    ? "Request rejected"
+                    : "Confirmation missing"}
+              </b>
               <code>
                 {new Date(item.created).toLocaleTimeString()} ·{" "}
                 {item.id.slice(0, 8)}
@@ -152,6 +163,8 @@ export default function Page() {
             </div>
             {item.run ? (
               <Result id={item.id} />
+            ) : item.rejected ? (
+              <span>Check the local demo input.</span>
             ) : (
               <button
                 className="retry"

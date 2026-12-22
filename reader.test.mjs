@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { hash, randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -59,10 +60,11 @@ test("serve only the returned report for the requesting owner", async (t) => {
     body = csv,
     onDownload;
   const requests = [];
-  t.mock.method(globalThis, "fetch", async (url) => {
+  let submit = () => Response.json({ id: run.id });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
     const path = new URL(url).pathname;
     requests.push(path);
-    if (path === "/v1/jobs/report/runs") return Response.json({ id: run.id });
+    if (path === "/v1/jobs/report/runs") return submit(options);
     if (path === "/v1/runs/" + run.id) return Response.json(snapshot);
     onDownload?.();
     return new Response(body);
@@ -70,8 +72,8 @@ test("serve only the returned report for the requesting owner", async (t) => {
   const host = "127.0.0.1:4470";
   const origin = "http://" + host;
   const url = origin + "/api/exports?id=" + randomUUID() + "&file=1";
-  const request = (who = "a", method = "GET") =>
-    new NextRequest(url, {
+  const request = (who = "a", method = "GET", target = url) =>
+    new NextRequest(target, {
       method,
       headers: {
         host,
@@ -83,6 +85,108 @@ test("serve only the returned report for the requesting owner", async (t) => {
   requests.length = 0;
   assert.equal((await GET(request("b"))).status, 404);
   assert.equal(requests.length, 0);
+
+  await t.test("only a first rejection is final", async () => {
+    const base = origin + "/api/exports";
+    const target = () => base + "?id=" + randomUUID();
+    const post = (url, owner = "a") => POST(request(owner, "POST", url));
+    const get = (url) => GET(request("a", "GET", url));
+    const recent = async () => (await (await get(base)).json()).exports[0];
+    const reject = () =>
+      Response.json({ error: "private detail" }, { status: 422 });
+    submit = reject;
+    const refused = target();
+    requests.length = 0;
+    const response = await post(refused);
+    assert.equal(response.status, 422);
+    assert.doesNotMatch(await response.text(), /private detail|recover/i);
+    assert.equal((await recent()).rejected, 1);
+    assert.equal((await get(refused)).status, 422);
+    assert.equal((await post(refused, "b")).status, 404);
+    assert.equal((await post(refused)).status, 422);
+    assert.equal(requests.length, 1);
+
+    const lost = target();
+    const sends = [];
+    let reply = () => {
+      throw Error("lost reply");
+    };
+    submit = ({ headers, body }) => {
+      sends.push([headers["idempotency-key"], body]);
+      return reply();
+    };
+    assert.equal((await post(lost)).status, 503);
+    reply = reject;
+    assert.equal((await post(lost)).status, 409);
+    assert.equal((await recent()).rejected, 0);
+    reply = () => Response.json({ id: "run_" + "4".repeat(32) });
+    assert.equal((await post(lost)).status, 202);
+    assert.equal((await post(lost)).status, 200);
+    assert.ok(sends[0][0]);
+    assert.deepEqual(sends, Array(3).fill(sends[0]));
+  });
+
+  await t.test(
+    "an older unresolved request may already have been accepted",
+    async () => {
+      const id = randomUUID();
+      const target = origin + "/api/exports?id=" + id;
+      const post = () => POST(request("a", "POST", target));
+      const db = new DatabaseSync(join(dir, "owners.sqlite"));
+      try {
+        db.prepare("INSERT INTO exports (id,owner,created) VALUES(?,?,?)").run(
+          id,
+          hash("sha256", "a".repeat(64)),
+          Date.now(),
+        );
+      } finally {
+        db.close();
+      }
+      submit = () => Response.json({}, { status: 422 });
+      assert.equal((await post()).status, 409);
+      submit = () => Response.json({ id: "run_" + "7".repeat(32) });
+      assert.equal((await post()).status, 202);
+      assert.equal((await post()).status, 200);
+    },
+  );
+
+  await t.test("a late rejection cannot erase an earlier outcome", async () => {
+    const base = origin + "/api/exports";
+    for (const confirmed of [true, false]) {
+      const target = base + "?id=" + randomUUID();
+      const post = () => POST(request("a", "POST", target));
+      const waiting = Promise.withResolvers();
+      const sent = Promise.withResolvers();
+      const receipt = { id: "run_" + (confirmed ? "5" : "6").repeat(32) };
+      const sends = [];
+      submit = ({ headers, body }) => {
+        sends.push([headers["idempotency-key"], body]);
+        if (sends.length === 1) {
+          sent.resolve();
+          return waiting.promise;
+        }
+        if (!confirmed && sends.length === 2) throw Error("reply lost");
+        return Response.json(receipt);
+      };
+      const late = post();
+      await sent.promise;
+      const other = await post();
+      waiting.resolve(Response.json({}, { status: 422 }));
+      const result = await late;
+      assert.equal(other.status, confirmed ? 202 : 503);
+      assert.equal(result.status, confirmed ? 200 : 409);
+      if (confirmed) assert.equal((await result.json()).run, receipt.id);
+      const list = await (await GET(request("a", "GET", base))).json();
+      const row = list.exports.find(
+        (item) => base + "?id=" + item.id === target,
+      );
+      assert.equal(row.rejected, 0);
+      assert.equal(row.run, confirmed ? receipt.id : null);
+      assert.equal((await post()).status, confirmed ? 200 : 202);
+      assert.deepEqual(sends, Array(confirmed ? 2 : 3).fill(sends[0]));
+    }
+  });
+
   const result = await GET(request());
   assert.equal(result.status, 200);
   assert.equal(await result.text(), csv);
