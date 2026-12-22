@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { hash, randomBytes } from "node:crypto";
-import { Jobs } from "@primitivesystems/sdk";
+import { Jobs, JobsError } from "@primitivesystems/sdk";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +34,14 @@ function database() {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(resolve(dir, "owners.sqlite"));
   db.exec(
-    "PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS exports (id TEXT PRIMARY KEY, owner TEXT NOT NULL, run TEXT UNIQUE, created INTEGER NOT NULL)",
+    `PRAGMA busy_timeout=3000;
+     CREATE TABLE IF NOT EXISTS exports (
+       id TEXT PRIMARY KEY, owner TEXT NOT NULL, run TEXT UNIQUE, created INTEGER NOT NULL
+     );
+     CREATE TABLE IF NOT EXISTS submissions (
+       id TEXT PRIMARY KEY REFERENCES exports(id) ON DELETE CASCADE,
+       state TEXT NOT NULL CHECK(state IN ('first','uncertain','rejected'))
+     )`,
   );
   return db;
 }
@@ -55,11 +62,15 @@ const owner = (req: NextRequest) => {
     ? hash("sha256", cookie)
     : null;
 };
+const exportRows = `SELECT id,run,created,
+  EXISTS(SELECT 1 FROM submissions WHERE id=exports.id AND state='rejected') AS rejected
+  FROM exports WHERE owner=?`;
 function owned(db: DatabaseSync, id: string, user: string) {
-  return db
-    .prepare("SELECT run FROM exports WHERE id=? AND owner=?")
-    .get(id, user) as { run: string | null } | undefined;
+  return db.prepare(exportRows + " AND id=?").get(user, id) as
+    { run: string | null; rejected: number } | undefined;
 }
+const rejected = (id: string) =>
+  respond(422, { id, error: "Request rejected. Check the local demo input." });
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export async function POST(req: NextRequest) {
   if (!local(req)) return respond(403);
@@ -71,18 +82,48 @@ export async function POST(req: NextRequest) {
   try {
     // Persist the owner and logical request before contacting the worker. This
     // single fixed input is part of the key; a real app must also store it.
-    db.prepare(
-      "INSERT OR IGNORE INTO exports (id,owner,created) VALUES(?,?,?)",
-    ).run(id, user, Date.now());
+    const first = db
+      .prepare("INSERT OR IGNORE INTO exports (id,owner,created) VALUES(?,?,?)")
+      .run(id, user, Date.now());
     const row = owned(db, id, user);
     if (!row) return respond(404);
     if (row.run) return respond(200, { id, run: row.run });
+    // Only a single, first attempt can settle rejection. An older row or
+    // concurrent retry may already have reached the worker and lost its reply.
+    const attempt = db
+      .prepare(
+        `INSERT INTO submissions (id,state) VALUES (?,?)
+         ON CONFLICT(id) DO UPDATE SET state='uncertain' WHERE state!='rejected'`,
+      )
+      .run(id, first.changes ? "first" : "uncertain");
+    if (!attempt.changes) return rejected(id);
     const input = { accountId: "demo", month: "2026-11" };
     const key = "report:" + hash("sha256", JSON.stringify([user, id, input]));
-    const receipt = await client().runs.create("report", {
-      input,
-      idempotencyKey: key,
-    });
+    let receipt;
+    try {
+      receipt = await client().runs.create("report", {
+        input,
+        idempotencyKey: key,
+      });
+    } catch (error) {
+      // Another request may already have saved the receipt while we waited.
+      const current = owned(db, id, user);
+      if (!current) return respond(404);
+      if (current.run) return respond(200, { id, run: current.run });
+      // This fixture returns 422 before queueing. SDK retries are disabled.
+      if (!(error instanceof JobsError) || error.status !== 422) throw error;
+      const saved = db
+        .prepare(
+          "UPDATE submissions SET state='rejected' WHERE id=? AND state='first'",
+        )
+        .run(id);
+      if (saved.changes) return rejected(id);
+      return respond(409, {
+        id,
+        error:
+          "The worker rejected this attempt. The original request is still unconfirmed.",
+      });
+    }
     if (!/^run_[a-f0-9]{32}$/.test(receipt.id)) throw Error("Invalid run ID");
     const saved = db
       .prepare(
@@ -121,16 +162,16 @@ export async function GET(req: NextRequest) {
     if (id === null)
       return respond(200, {
         exports: db
-          .prepare(
-            "SELECT id,run,created FROM exports WHERE owner=? ORDER BY created DESC, rowid DESC LIMIT 10",
-          )
+          .prepare(exportRows + " ORDER BY created DESC, rowid DESC LIMIT 10")
           .all(user),
       });
     if (!uuid.test(id)) return respond(404);
     const row = owned(db, id, user);
     if (!row) return respond(404);
-    if (!row.run)
+    if (!row.run) {
+      if (row.rejected) return rejected(id);
       return respond(409, { error: "Recover the original request." });
+    }
     const jobs = client();
     const run = await jobs.runs.get(row.run);
     if (run.id !== row.run || run.job !== "report") return respond(502);
