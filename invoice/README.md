@@ -2,9 +2,11 @@
 
 Use this for a self-hosted Node app with a private, persistent disk shared with one worker process. The example totals three synthetic amounts. For a sum this small, calculate it in the request. Queue a slower calculation when the result needs to survive a restart.
 
+This example uses server-approved amounts and the 0.6.0 generator. For a new queue with synthetic amounts from the caller, [use the built-in 202 route](next/README.md). Keep existing requests on their original worker.
+
 ## Try the handoff
 
-From the starter root, use Node 24.20+ on 24.x and npm 11. The first command downloads the package from npm. Start with no `invoice-worker/` directory.
+From the starter root, use Node 24.24+ on 24.x and npm 11. The first command downloads the package from npm. Start with no `invoice-worker/` directory.
 
 ```sh
 npx --workspaces=false --ignore-scripts --yes @primitivesystemsdev/first-worker@0.6.0 --init --example
