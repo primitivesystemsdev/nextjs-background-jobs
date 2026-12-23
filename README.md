@@ -65,6 +65,8 @@ A rejection on a later attempt cannot tell you what happened to the original. Ke
 
 ### Your first change in an existing Next.js app
 
+Running on one machine with persistent disk? [Connect a generated TypeScript calculation to an App Router route](invoice/README.md) and read the result after the caller exits. You can try the handoff before installing Next.js.
+
 Keep the demo separate. Start with the [POST handler](app/api/exports/route.ts) in an authenticated Node App Router route. Put the request record in your app's database before connecting a worker. Give each request a unique owner and request ID pair. Record the approved input snapshot, target and job version once, with space to save the returned run ID.
 
 Test the handoff with a synthetic report. Interrupt the reply after acceptance, then resubmit the stored input with the original key. Check that the same owner gets the original run and a different user cannot see or download it. See the [Postgres example with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter) for durable storage and access checks.
