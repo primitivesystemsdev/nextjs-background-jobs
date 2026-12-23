@@ -81,6 +81,7 @@ for (const name of [
   "app/layout.tsx",
   "app/page.tsx",
   "app/export-client.ts",
+  "app/observe-export.ts",
   "app/style.css",
 ])
   files.set(name, read(name));
