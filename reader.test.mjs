@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { NextRequest } from "next/server.js";
+import { submitExport } from "./app/export-client.ts";
 import { exportStatus } from "./app/export-status.ts";
 import job from "./jobs/report.ts";
 
@@ -114,6 +115,55 @@ test("serve only the returned report for the requesting owner", async (t) => {
     for (const value of [null, "unknown", "toString"])
       assert.equal(exportStatus(value).action, "check");
     snapshot = run;
+  });
+
+  await t.test("read the saved request when the tab misses HTTP 202", async (t) => {
+    const key = randomUUID();
+    const saved = "run_" + "8".repeat(32);
+    const worker = globalThis.fetch;
+    const calls = [];
+    const replies = [];
+    let scenario = "lost";
+    requests.length = 0;
+    submit = () => Response.json({ id: saved });
+
+    t.mock.method(globalThis, "fetch", async (path, options = {}) => {
+      if (!String(path).startsWith("/api/exports")) return worker(path, options);
+      const method = options.method || "GET";
+      calls.push([method, path]);
+      if (method === "POST") {
+        const reply = await POST(request("a", "POST", origin + path));
+        replies.push(reply.status);
+        if (scenario === "lost") throw Error("tab missed the response");
+        return reply;
+      }
+      if (scenario === "offline") throw Error("cannot refresh");
+      const who = scenario === "changed" ? "b" : "a";
+      return GET(request(who, "GET", origin + path));
+    });
+
+    const found = await submitExport(key);
+    assert.deepEqual(calls, [
+      ["POST", "/api/exports?id=" + key],
+      ["GET", "/api/exports"],
+    ]);
+    assert.deepEqual(replies, [202]);
+    assert.equal(found.items.find((item) => item.id === key).run, saved);
+    assert.match(found.notice, /saved receipt/);
+    assert.ok(found.notice.includes(key.slice(0, 8)));
+    assert.doesNotMatch(found.notice, /HTTP 202/);
+
+    scenario = "offline";
+    const unavailable = await submitExport(key);
+    assert.equal(unavailable.items, null);
+    assert.match(unavailable.notice, /HTTP 200.*Reload/);
+
+    scenario = "changed";
+    const changed = await submitExport(key);
+    assert.equal(changed.items, null);
+    assert.match(changed.notice, /original browser/);
+    assert.deepEqual(replies, [202, 200, 200]);
+    assert.deepEqual(requests, ["/v1/jobs/report/runs"]);
   });
 
   await t.test("only a first rejection is final", async () => {
