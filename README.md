@@ -104,12 +104,16 @@ To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/cr
 
 ```sh
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/a4ac663d4631eb275907447b86ef17f867ba20da \
-  --use-npm --skip-install --disable-git --yes
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/47ba84556c297a070930330912f631f8a014931c \
+  --use-npm --skip-install --disable-git --yes &&
 cd receipt-app
 ```
 
-The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). For the offline exercise, review [first-export.mjs](first-export.mjs) and run it directly.
+The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally).
+
+For a calculation that can finish after the caller exits, [try the invoice worker](invoice/README.md). In `receipt-app`, check that `invoice/try.mjs` exists before downloading the worker. Stay in `receipt-app` for the handoff after the generator creates `invoice-worker/`.
+
+For a CSV exercise with no further downloads, review [first-export.mjs](first-export.mjs) and run it directly.
 
 ```sh
 node first-export.mjs
