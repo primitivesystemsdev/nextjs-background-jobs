@@ -9,7 +9,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setImmediate as settle } from "node:timers/promises";
 import { NextRequest } from "next/server.js";
-import { submitExport } from "./app/export-client.ts";
+import { recentExports, submitExport } from "./app/export-client.ts";
 import { exportStatus } from "./app/export-status.ts";
 import { observeExport } from "./app/observe-export.ts";
 import job from "./jobs/report.ts";
@@ -161,6 +161,46 @@ test("pause while hidden and ignore late replies", async (t) => {
   assert.equal(view.reads.length, 3);
   assert.deepEqual(view.active(), [0, 0, 0]);
   assert.deepEqual(view.labels, ["Queued…"]);
+});
+
+test("a stalled receipt body gets one fresh read, never a second POST", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const id = randomUUID();
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, { method = "GET", signal }) => {
+    calls.push({ url, method, signal });
+    if (calls.length === 2)
+      return Response.json({ exports: [{ id, run: "saved" }] });
+    // The headers arrived, but the JSON body never finished.
+    return new Response(
+      new ReadableStream({
+        start(stream) {
+          signal?.addEventListener("abort", () => stream.error(signal.reason));
+        },
+      }),
+      { status: method === "POST" ? 202 : 200 },
+    );
+  });
+
+  const pending = submitExport(id);
+  await settle();
+  t.mock.timers.tick(10_000);
+  await settle();
+  assert.deepEqual(calls.map(({ method, url }) => [method, url]), [
+    ["POST", "/api/exports?id=" + id],
+    ["GET", "/api/exports"],
+  ]);
+  assert.equal(calls[0].signal.aborted, true);
+  assert.equal(calls[1].signal.aborted, false);
+  assert.equal((await pending).items[0].run, "saved");
+
+  const tab = new AbortController();
+  const list = recentExports(tab.signal);
+  await settle();
+  t.mock.timers.tick(10_000);
+  await assert.rejects(list, /Reload recent exports/);
+  assert.equal(tab.signal.aborted, false);
+  assert.equal(getEventListeners(tab.signal, "abort").length, 0);
 });
 
 test("serve only the returned report for the requesting owner", async (t) => {

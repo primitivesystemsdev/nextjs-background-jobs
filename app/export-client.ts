@@ -7,12 +7,37 @@ export type Item = {
 
 export const api = "/api/exports";
 
-export async function recentExports(signal?: AbortSignal): Promise<Item[]> {
-  const response = await fetch(api, { cache: "no-store", signal });
-  if (!response.ok) throw Error("Open the demo on http://127.0.0.1:4470.");
-  const items = (await response.json()).exports;
-  if (!Array.isArray(items)) throw Error("Could not read recent exports.");
-  return items;
+// A response can stall after its headers. Keep the deadline through JSON
+// parsing, then give the recovery read its own chance to finish.
+async function readReply<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  outer?: AbortSignal,
+) {
+  outer?.throwIfAborted();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  outer?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, 10_000);
+  try {
+    return await read(controller.signal);
+  } catch (error) {
+    if (controller.signal.aborted && !outer?.aborted)
+      throw Error("The app took too long to reply. Reload recent exports.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", abort);
+  }
+}
+
+export function recentExports(signal?: AbortSignal): Promise<Item[]> {
+  return readReply(async (readSignal) => {
+    const response = await fetch(api, { cache: "no-store", signal: readSignal });
+    if (!response.ok) throw Error("Open the demo on http://127.0.0.1:4470.");
+    const items = (await response.json()).exports;
+    if (!Array.isArray(items)) throw Error("Could not read recent exports.");
+    return items;
+  }, signal);
 }
 
 export async function submitExport(id: string) {
@@ -20,8 +45,10 @@ export async function submitExport(id: string) {
   let problem = "";
   try {
     const sent = performance.now();
-    const result = await fetch(api + "?id=" + id, { method: "POST" });
-    const data = await result.json();
+    const { result, data } = await readReply(async (signal) => {
+      const result = await fetch(api + "?id=" + id, { method: "POST", signal });
+      return { result, data: await result.json() };
+    });
     const elapsed = Math.round(performance.now() - sent);
     if (result.ok)
       receipt = `Receipt saved. HTTP ${result.status} in ${elapsed} ms.`;

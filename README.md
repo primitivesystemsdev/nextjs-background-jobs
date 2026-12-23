@@ -38,7 +38,7 @@ After verification, run `./node_modules/.bin/primitivectl validate --help --json
 
 **Generate CSV** shows how long the browser waited for the receipt, including reading the response. HTTP 202 means the app saved the run ID. HTTP 200 on replay means it already had the ID. Neither measures how long the worker ran. Watch **Recent exports** for the separate result.
 
-If the tab stays open but misses the reply, it reads **Recent exports** once and looks for the original request ID without resubmitting. If that read fails, choose **Reload recent exports**. If you closed the tab, reopen the demo in the same browser. You’ll see the last ten requests for that session. An empty list in another session tells you nothing about the original request.
+The tab sets a ten-second deadline for the receipt, including the response body. If the reply stalls, the job can still finish. The tab reads **Recent exports** once with a fresh ten-second deadline and looks for the original request ID without resubmitting. If that read fails, choose **Reload recent exports**. If you closed the tab, reopen the demo in the same browser. You’ll see the last ten requests for that session. An empty list in another session tells you nothing about the original request.
 
 The local worker goes from queued to success or failure. For other [SDK statuses](app/export-status.ts), the page keeps checking during startup, retry waits and cancellation requests. **Worker timed out** is a final run status. **Check again** only reads the same run. If the request lost its reply before you saw a receipt, follow the recovery steps below.
 
