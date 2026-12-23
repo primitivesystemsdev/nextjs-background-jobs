@@ -2,14 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { exportStatus } from "./export-status";
-
-type Item = {
-  id: string;
-  run: string | null;
-  created: number;
-  rejected: number;
-};
-const api = "/api/exports";
+import { api, recentExports, submitExport, type Item } from "./export-client";
 
 function Result({ id }: { id: string }) {
   const [state, setState] = useState<ReturnType<typeof exportStatus> | null>(
@@ -61,41 +54,29 @@ function Result({ id }: { id: string }) {
 }
 
 export default function Page() {
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<Item[] | null>(null);
   const [busy, setBusy] = useState(true);
-  const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState("");
-  async function load() {
-    const response = await fetch(api, { cache: "no-store" });
-    if (!response.ok) throw Error("Open the demo on http://127.0.0.1:4470.");
-    setItems((await response.json()).exports);
-    setReady(true);
-  }
   useEffect(() => {
-    load()
-      .catch((e) => setNotice(e.message))
-      .finally(() => setBusy(false));
+    const controller = new AbortController();
+    recentExports(controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setItems(rows);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setNotice(e.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBusy(false);
+      });
+    return () => controller.abort();
   }, []);
   async function submit(id: string) {
     setBusy(true);
-    try {
-      const sent = performance.now();
-      const result = await fetch(api + "?id=" + id, { method: "POST" });
-      const data = await result.json();
-      const elapsed = Math.round(performance.now() - sent);
-      setNotice(
-        result.ok
-          ? `Receipt saved. HTTP ${result.status} in ${elapsed} ms. You can close this tab and return later.`
-          : data.error || "Check the local worker and retry.",
-      );
-      await load();
-    } catch {
-      setNotice(
-        "Reload to check for a receipt before starting another export.",
-      );
-    } finally {
-      setBusy(false);
-    }
+    const next = await submitExport(id);
+    setItems(next.items);
+    setNotice(next.notice);
+    setBusy(false);
   }
   return (
     <main>
@@ -110,12 +91,16 @@ export default function Page() {
             Export 200 sample batches in the background. Only this browser
             session can collect the file.
           </p>
-          <button
-            disabled={busy || !ready}
-            onClick={() => submit(crypto.randomUUID())}
-          >
-            {busy ? "Connecting…" : "Generate CSV"}
-          </button>
+          {!busy && !items ? (
+            <a href="/">Reload recent exports</a>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={() => submit(crypto.randomUUID())}
+            >
+              {busy ? "Connecting…" : "Generate CSV"}
+            </button>
+          )}
         </div>
         <figure>
           <figcaption>
@@ -146,10 +131,10 @@ export default function Page() {
       <p role="status">{notice}</p>
       <section>
         <h2>Recent exports</h2>
-        {!items.length && ready && (
+        {items?.length === 0 && (
           <p className="empty">Your last ten requests will appear here.</p>
         )}
-        {items.map((item) => (
+        {items?.map((item) => (
           <article key={item.id}>
             <div>
               <b>

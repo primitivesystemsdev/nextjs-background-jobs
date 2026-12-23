@@ -80,6 +80,7 @@ for (const name of [
   "jobs/report.json",
   "app/layout.tsx",
   "app/page.tsx",
+  "app/export-client.ts",
   "app/style.css",
 ])
   files.set(name, read(name));
