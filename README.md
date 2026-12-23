@@ -4,7 +4,7 @@ A customer starts a sales export and closes the tab. The server restarts. When t
 
 This App Router starter uses the [Primitive TypeScript SDK](https://github.com/primitivesystemsdev/typescript-sdk), a loopback worker and two SQLite databases. The worker accepts the request before it generates the file. No signup, cloud key or payment is required.
 
-**Before installing dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try a worker offline](#try-the-worker-offline) with Node alone. For the full app, continue below.
+**Before installing app dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try the worker offline](#try-the-worker-offline). Use your own checkout or get a fresh copy with `create-next-app`.
 
 ## Run locally
 
@@ -96,7 +96,18 @@ Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local 
 
 ## Try the worker offline
 
-Review [first-export.mjs](first-export.mjs). Use Node 24.20+ on the 24.x line and a clean checkout for the exercise.
+Use Node 24.20+ on the 24.x line. If you already have the starter, skip to the exercise below.
+
+To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app), choose a new directory outside any npm workspace. This fetches the generator and a pinned copy of the starter. It skips installing app dependencies and creating a Git repository.
+
+```sh
+npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/a4ac663d4631eb275907447b86ef17f867ba20da \
+  --use-npm --skip-install --disable-git --yes
+cd receipt-app
+```
+
+The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). For the offline exercise, review [first-export.mjs](first-export.mjs) and run it directly.
 
 ```sh
 node first-export.mjs
