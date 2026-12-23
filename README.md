@@ -32,6 +32,12 @@ For a server calling an **already deployed job**, the [registry SDK](https://git
 
 After verification, run `./node_modules/.bin/primitivectl validate --help --json` to check the local command. Expect `"version":"0.2.0"` and `"operation":"validate"`. An unknown command can return general help with exit code zero. This starter uses `npm test` for the recovery exercise. The 0.2.0 CLI has no `test` command.
 
+### Did the request or the worker time out?
+
+**Generate CSV** shows how long the browser waited for the receipt, including reading the response. HTTP 202 means the app saved the run ID. HTTP 200 on replay means it already had the ID. Neither measures how long the worker ran. Watch **Recent exports** for the separate result.
+
+The local worker goes from queued to success or failure. For other [SDK statuses](app/export-status.ts), the page keeps checking during startup, retry waits and cancellation requests. **Worker timed out** is a final run status. **Check again** only reads the same run. If the request lost its reply before you saw a receipt, follow the recovery steps below. For longer jobs, adjust the demo’s polling interval to your service’s limits.
+
 ## Break the connection after acceptance
 
 Stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Generate a fresh export. The worker commits the request and drops the connection. Restart with `npm run dev` and reload in the same browser. Choose **Recover request** to retrieve the original run. Generating another export would create a new request.

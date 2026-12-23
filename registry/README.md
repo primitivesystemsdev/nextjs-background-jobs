@@ -6,7 +6,7 @@ This local Next.js app uses `@primitivesystemsdev/sdk@0.2.0` from npm. Use Node 
 
 Already see `verify-sdk.mjs` next to your app's `package.json`? Skip to [Install and run](#install-and-run).
 
-Start in a clean [starter checkout](https://github.com/primitivesystemsdev/nextjs-background-jobs). Review [the generator](https://github.com/primitivesystemsdev/nextjs-background-jobs/blob/main/registry/create.mjs). It copies a fixed list of starter files, updates three SDK references and keeps the remaining registry packages pinned.
+Start in a clean [starter checkout](https://github.com/primitivesystemsdev/nextjs-background-jobs). Review [the generator](https://github.com/primitivesystemsdev/nextjs-background-jobs/blob/main/registry/create.mjs). It copies a fixed list of starter files, updates SDK imports and the Next.js configuration and keeps the remaining registry packages pinned.
 
 Choose a **new directory outside the starter and outside npm workspaces**. Its parent must exist. Change the path in both commands if needed. An existing destination stops generation.
 

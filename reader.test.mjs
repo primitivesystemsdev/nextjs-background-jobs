@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { NextRequest } from "next/server.js";
+import { exportStatus } from "./app/export-status.ts";
 import job from "./jobs/report.ts";
 
 test("serve only the returned report for the requesting owner", async (t) => {
@@ -85,6 +86,35 @@ test("serve only the returned report for the requesting owner", async (t) => {
   requests.length = 0;
   assert.equal((await GET(request("b"))).status, 404);
   assert.equal(requests.length, 0);
+
+  await t.test("follow each SDK status without resubmitting", async () => {
+    const check = url.split("&file=")[0];
+    for (const [status, action, label] of [
+      ["queued", "poll"],
+      ["starting", "poll"],
+      ["running", "poll"],
+      ["retry_wait", "poll"],
+      ["cancel_requested", "poll"],
+      ["cancelled", "stop", "Job cancelled"],
+      ["timed_out", "stop", "Worker timed out"],
+      ["failed", "stop", "Job failed"],
+      ["succeeded", "download"],
+    ]) {
+      snapshot = { ...run, status };
+      requests.length = 0;
+      const result = await GET(request("a", "GET", check));
+      assert.equal(result.status, 200);
+      const data = await result.json();
+      assert.equal(data.status, status);
+      const state = exportStatus(data.status);
+      assert.equal(state.action, action, status);
+      if (label) assert.equal(state.label, label);
+      assert.deepEqual(requests, ["/v1/runs/" + run.id]);
+    }
+    for (const value of [null, "unknown", "toString"])
+      assert.equal(exportStatus(value).action, "check");
+    snapshot = run;
+  });
 
   await t.test("only a first rejection is final", async () => {
     const base = origin + "/api/exports";
