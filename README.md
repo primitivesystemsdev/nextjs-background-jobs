@@ -4,6 +4,8 @@ A customer starts a sales export and closes the tab. The server restarts. When t
 
 This App Router starter uses the [Primitive TypeScript SDK](https://github.com/primitivesystemsdev/typescript-sdk), a loopback worker and two SQLite databases. The worker accepts the request before it generates the file. No signup, cloud key or payment is required.
 
+**Before installing dependencies**, [try a worker offline](#try-the-worker-offline) with Node alone. For the full app, continue below.
+
 ## Run locally
 
 **Adding your first worker?** Start with this standalone app beside your project, outside npm workspaces. Use Node 24.20+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
@@ -74,7 +76,36 @@ Keep the local worker and demo cookie on loopback. Before switching to a deploye
 
 Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local data stays in `.receipts/` until you remove it. This demo measures local recovery only. Do not expose it to the internet.
 
+## Try the worker offline
+
+Review [first-export.mjs](first-export.mjs). Use Node 24.20+ on the 24.x line and a clean checkout for the exercise.
+
+```sh
+node first-export.mjs
+```
+
+The app saves a pending request and closes SQLite before starting a worker. Two successive threads compute the same synthetic export. Only the first can fill the empty CSV column. The reader verifies 4,107 bytes against the expected digest and checks that another owner sees no row. The temporary database is deleted on exit.
+
+The thread shares the app's lifetime. A production deployment needs a way to pick up saved work after a process exits. For actual HTTP recovery, review [the setup steps](#run-locally) before using `node setup.mjs --check`. That check downloads dependencies and a release verifier.
+
 ## Coding agents
+
+For an app with no worker yet, [First Next.js export](skills/first-nextjs-export/SKILL.md) maps a slow route to a stored request, worker and private download. The skill contains only Markdown. It does not install or run the demo.
+
+Developers can preview the GitHub copy over the network with GitHub CLI 2.94.0. These commands use a clean checkout at a published revision of the source repository.
+
+```sh
+rev=$(git rev-parse HEAD)
+gh skill preview primitivesystemsdev/nextjs-background-jobs "skills/first-nextjs-export@$rev"
+```
+
+Or review the file locally. To copy the reviewed skill into another trusted project without network access, run the following from that project's root. Adjust the sibling path and check that `.agents/skills/first-nextjs-export` is free first.
+
+```sh
+gh skill install --from-local ../nextjs-background-jobs first-nextjs-export --scope project --agent codex
+```
+
+Codex and GitHub Copilot share that directory. GitHub CLI adds a local source path to the installed file. Keep machine-specific paths out of commits.
 
 Read [AGENTS.md](AGENTS.md) and the [included workload skill](.agents/skills/primitive-background-jobs/SKILL.md). The skill helps decide when to keep an existing queue. To opt into the read-only docs server, review [.mcp.json.example](.mcp.json.example) and [your client's setup and privacy instructions](https://github.com/primitivesystemsdev/examples/blob/main/docs/mcp-clients.md). Merge the entry into your project configuration only if needed. Never include customer data or secrets in queries.
 
