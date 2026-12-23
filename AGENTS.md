@@ -4,6 +4,7 @@ Use Node 24.20+ on the 24.x line. For npm 12 or a project that excludes URL pack
 
 For the root app use npm 11. Review the [setup and release pins](README.md#run-locally). From a standalone checkout, run `node setup.mjs --check` to install and verify without leaving the app running. Omit `--check` to serve the verified build on loopback. Run `npm test` for an offline check after a verified build.
 
+- For a first private export, [map the route to a worker](skills/first-nextjs-export/SKILL.md). The [offline exercise](README.md#try-the-worker-offline) uses a temporary database and two threads.
 - Keep credentials and source reads outside the job. The [workload checklist](.agents/skills/primitive-background-jobs/SKILL.md) covers when to use an existing networked worker.
 - Preserve the owner check in `app/api/exports/route.ts`, including on retry and download. Never replace a request key after an ambiguous response.
 - Check for a queued receipt before completion. The test restarts both processes twice, recovers a single 4,107-byte file and checks HTTP 409 while queued, 404 for another session and 502 for damaged bytes.
