@@ -1,15 +1,167 @@
 import assert from "node:assert/strict";
 import { hash, randomUUID } from "node:crypto";
+import { getEventListeners } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { setImmediate as settle } from "node:timers/promises";
 import { NextRequest } from "next/server.js";
 import { submitExport } from "./app/export-client.ts";
 import { exportStatus } from "./app/export-status.ts";
+import { observeExport } from "./app/observe-export.ts";
 import job from "./jobs/report.ts";
+
+// Hold each read open and run timers by hand.
+function watch(t, visibilityState = "visible") {
+  const page = Object.assign(new EventTarget(), { visibilityState });
+  const timers = new Map();
+  const reads = [];
+  const labels = [];
+  let now = 0;
+  globalThis.document = page;
+  t.after(() => delete globalThis.document);
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(globalThis, "setTimeout", (run, delay) => {
+    const id = Symbol();
+    timers.set(id, { run, delay });
+    return id;
+  });
+  t.mock.method(globalThis, "clearTimeout", (id) => timers.delete(id));
+  t.mock.method(globalThis, "fetch", (url, options) => {
+    const { promise, resolve, reject } = Promise.withResolvers();
+    const { signal } = options;
+    signal.addEventListener("abort", () => reject(signal.reason));
+    reads.push({ url, options, resolve, done: false });
+    return promise;
+  });
+  return {
+    reads,
+    labels,
+    start: () =>
+      observeExport("/api/exports?id=one", exportStatus, (state) =>
+        labels.push(state.label),
+      ),
+    // Outstanding reads, pending timers and visibility listeners.
+    active: () => [
+      reads.filter((read) => !read.done && !read.options.signal.aborted).length,
+      timers.size,
+      getEventListeners(page, "visibilitychange").length,
+    ],
+    async reply(status, http = 200) {
+      const read = reads.at(-1);
+      read.done = true;
+      read.resolve(Response.json({ status }, { status: http }));
+      await settle();
+    },
+    async tick() {
+      const [[id, { run, delay }]] = timers;
+      timers.delete(id);
+      now += delay;
+      run();
+      await settle();
+      return delay;
+    },
+    turn(state) {
+      page.visibilityState = state;
+      page.dispatchEvent(new Event("visibilitychange"));
+    },
+  };
+}
+
+test("check a running export quickly, then back off", async (t) => {
+  const view = watch(t);
+  const stop = view.start();
+  const delays = [];
+  for (let i = 0; i < 10; i++) {
+    assert.deepEqual(view.active(), [1, 1, 1]);
+    await view.reply("running");
+    assert.deepEqual(view.active(), [0, 1, 1]);
+    delays.push(await view.tick());
+  }
+  assert.deepEqual(
+    delays,
+    [500, 500, 500, 500, 1000, 2000, 4000, 8000, 10000, 10000],
+  );
+  assert.equal(view.reads.length, 11);
+  for (const { url, options } of view.reads) {
+    assert.equal(url, "/api/exports?id=one");
+    assert.equal(options.method ?? "GET", "GET");
+    assert.equal(options.cache, "no-store");
+    assert.equal(options.redirect, "error");
+  }
+  stop();
+  await settle();
+  assert.deepEqual(view.active(), [0, 0, 0]);
+  assert.deepEqual(view.labels, Array(10).fill("Preparing file…"));
+});
+
+test("stop on a final, unknown or stalled read", async (t) => {
+  const view = watch(t);
+  for (const [status, label, http] of [
+    ["succeeded", "Verify and download ↓"],
+    ["failed", "Job failed"],
+    ["cancelled", "Job cancelled"],
+    ["timed_out", "Worker timed out"],
+    ["unknown", "Check again"],
+    ["running", "Check again", 503],
+  ]) {
+    view.start();
+    await view.reply(status, http);
+    assert.equal(view.labels.at(-1), label);
+    assert.deepEqual(view.active(), [0, 0, 0]);
+  }
+
+  view.start();
+  assert.equal(await view.tick(), 10000);
+  assert.ok(view.reads.at(-1).options.signal.aborted);
+  assert.equal(view.labels.at(-1), "Check again");
+  assert.deepEqual(view.active(), [0, 0, 0]);
+
+  // Returning to the page does not replace the manual check.
+  const count = view.reads.length;
+  view.turn("hidden");
+  view.turn("visible");
+  assert.equal(view.reads.length, count);
+  view.start();
+  assert.equal(view.reads.length, count + 1);
+  await view.reply("succeeded");
+  assert.equal(view.labels.at(-1), "Verify and download ↓");
+});
+
+test("pause while hidden and ignore late replies", async (t) => {
+  const view = watch(t, "hidden");
+  const stop = view.start();
+  assert.equal(view.reads.length, 0);
+  assert.deepEqual(view.active(), [0, 0, 1]);
+
+  view.turn("visible");
+  assert.equal(view.reads.length, 1);
+  await view.reply("queued");
+  view.turn("hidden");
+  assert.deepEqual(view.active(), [0, 0, 1]);
+  view.turn("visible");
+  assert.equal(view.reads.length, 2);
+
+  // This reply arrives just before the page is hidden, but is handled after.
+  let late = view.reply("failed");
+  view.turn("hidden");
+  view.turn("visible");
+  await late;
+  assert.equal(view.reads.length, 3);
+  assert.deepEqual(view.active(), [1, 1, 1]);
+  assert.deepEqual(view.labels, ["Queued…"]);
+
+  late = view.reply("succeeded");
+  stop();
+  await late;
+  view.turn("visible");
+  assert.equal(view.reads.length, 3);
+  assert.deepEqual(view.active(), [0, 0, 0]);
+  assert.deepEqual(view.labels, ["Queued…"]);
+});
 
 test("serve only the returned report for the requesting owner", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "export-reader-"));

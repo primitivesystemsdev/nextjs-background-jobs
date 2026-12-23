@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { exportStatus } from "./export-status";
 import { api, recentExports, submitExport, type Item } from "./export-client";
+import { observeExport } from "./observe-export";
 
 function Result({ id }: { id: string }) {
   const [state, setState] = useState<ReturnType<typeof exportStatus> | null>(
@@ -10,31 +11,8 @@ function Result({ id }: { id: string }) {
   );
   const [attempt, setAttempt] = useState(0);
   const url = api + "?id=" + id;
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const r = await fetch(url, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        if (!r.ok) throw Error();
-        const { status } = await r.json();
-        if (controller.signal.aborted) return;
-        const next = exportStatus(status);
-        setState(next);
-        if (next.action === "poll") timer = setTimeout(poll, 950);
-      } catch {
-        if (!controller.signal.aborted) setState(exportStatus(null));
-      }
-    }
-    poll();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [url, attempt]);
+  // Each manual check starts a new observer and cleans up the last one.
+  useEffect(() => observeExport(url, exportStatus, setState), [url, attempt]);
 
   if (state?.action === "download")
     return <a href={url + "&file=1"}>{state.label}</a>;

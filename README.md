@@ -40,7 +40,9 @@ After verification, run `./node_modules/.bin/primitivectl validate --help --json
 
 If the tab stays open but misses the reply, it reads **Recent exports** once and looks for the original request ID without resubmitting. If that read fails, choose **Reload recent exports**. If you closed the tab, reopen the demo in the same browser. You’ll see the last ten requests for that session. An empty list in another session tells you nothing about the original request.
 
-The local worker goes from queued to success or failure. For other [SDK statuses](app/export-status.ts), the page keeps checking during startup, retry waits and cancellation requests. **Worker timed out** is a final run status. **Check again** only reads the same run. If the request lost its reply before you saw a receipt, follow the recovery steps below. For longer jobs, adjust the demo’s polling interval to your service’s limits.
+The local worker goes from queued to success or failure. For other [SDK statuses](app/export-status.ts), the page keeps checking during startup, retry waits and cancellation requests. **Worker timed out** is a final run status. **Check again** only reads the same run. If the request lost its reply before you saw a receipt, follow the recovery steps below.
+
+[Status checks](app/observe-export.ts) pause when the tab is hidden. Come back to the tab for an immediate read. While you watch, the page checks twice a second for the first two seconds, then backs off to one read every ten seconds per running export. A read that takes ten seconds offers **Check again**. The worker can keep running.
 
 ## Break the connection after acceptance
 
