@@ -4,7 +4,7 @@ A customer starts a sales export and closes the tab. The server restarts. When t
 
 This App Router starter uses the [Primitive TypeScript SDK](https://github.com/primitivesystemsdev/typescript-sdk), a loopback worker and two SQLite databases. The worker accepts the request before it generates the file. No signup, cloud key or payment is required.
 
-**Before installing dependencies**, [try a worker offline](#try-the-worker-offline) with Node alone. For the full app, continue below.
+**Before installing dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try a worker offline](#try-the-worker-offline) with Node alone. For the full app, continue below.
 
 ## Run locally
 
@@ -66,6 +66,20 @@ Keep the demo separate. Start with the [POST handler](app/api/exports/route.ts) 
 Test the handoff with a synthetic report. Interrupt the reply after acceptance, then resubmit the stored input with the original key. Check that the same owner gets the original run and a different user cannot see or download it. See the [Postgres example with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter) for durable storage and access checks.
 
 Keep the local worker and demo cookie on loopback. Before switching to a deployed job, enforce quotas, recheck current access on every read and require artifact expiry. Use a server-only SDK client with a key restricted to `read,run`. Only send approved, non-sensitive inputs [within the limits](https://primitivesystems.dev/limits).
+
+### What if the table shows only one page?
+
+Run [the snapshot test](snapshot.test.mjs) with Node 24.20+ on the 24.x line. It uses synthetic rows and needs no install.
+
+```sh
+node --test snapshot.test.mjs
+```
+
+Both files contain 200 rows and 4,107 bytes. One repeats batches 151–175 and drops 176–200. Only the complete file matches the expected digest computed from the ordered source **before pagination**. For your own export, keep `downloadVerified` and [check the CSV against the saved snapshot](https://github.com/primitivesystemsdev/examples/blob/59a3d6674945484f258692d3c283a6780569455d/docs/csv-completeness.md). The [demo route](app/api/exports/route.ts) returns HTTP 502 for a different CSV until you adapt its fixed size and digest checks.
+
+Pick a cutoff using your app’s request budget and measured export times. Use the **filtered total** for that snapshot. If you queue above 10,000, fetch the remaining pages at 10,000 and queue one export at 10,001. Refresh an unknown total before deciding.
+
+The demo generates rows from an account and month. If a different job needs `{ rows }`, measure that JSON. Both larger examples exceed the [256 KiB input limit](https://primitivesystems.dev/limits) even though their CSVs are smaller than 256 KiB. Keep private or oversized rows in your app. Use an app worker if you need database access. Hosted jobs cannot fetch pages.
 
 ### Where to change the report
 
