@@ -1,6 +1,8 @@
 # Working on private exports
 
-Use Node 24.20+ on the 24.x line. For npm 12 or a project that excludes URL packages, follow the [separate registry setup](registry/README.md) outside any workspace. It omits CLI validation. Keep the signed root lockfile intact.
+Use Node 24.24+ on the 24.x line. For npm 12 or a project that excludes URL packages, follow the [separate registry setup](registry/README.md) outside any workspace. It omits CLI validation. Keep the signed root lockfile intact.
+
+For a new invoice API on persistent local disk, [try the generated route](invoice/next/README.md). Keep the app and worker on one machine and use the owner from the server session for every POST and GET. Keep the generated folder out of Git. The example uses synthetic amounts. For server-approved amounts, use [the earlier route](invoice/README.md) with its own queue.
 
 For the root app use npm 11. Review the [setup and release pins](README.md#run-locally). From a standalone checkout, run `node setup.mjs --check` to install and verify without leaving the app running. Omit `--check` to serve the verified build on loopback. Run `npm test` for an offline check after a verified build.
 

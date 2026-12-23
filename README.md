@@ -8,7 +8,7 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 ## Run locally
 
-**Adding your first worker?** Start with this standalone app beside your project, outside npm workspaces. Use Node 24.20+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
+**Adding your first worker?** Start with this standalone app beside your project, outside npm workspaces. Use Node 24.24+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
 
 [Use this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it. From a fresh checkout, review [setup.mjs](setup.mjs) and compare the publisher fingerprint and verifier digest in [verify-tools.mjs](verify-tools.mjs) with the [installation guide](https://primitivesystems.dev/docs/install) and an independent trusted source. Then run one command in the starter root.
 
@@ -65,7 +65,7 @@ A rejection on a later attempt cannot tell you what happened to the original. Ke
 
 ### Your first change in an existing Next.js app
 
-Running on one machine with persistent disk? [Connect a generated TypeScript calculation to an App Router route](invoice/README.md) and read the result after the caller exits. You can try the handoff before installing Next.js.
+Running on one machine with persistent disk? [Return 202 from a Next.js invoice route](invoice/next/README.md) and check that two users can reuse one ID across restarts. Try it before installing Next.js. If your app owns the amounts, [load an authorized snapshot](invoice/README.md) instead.
 
 Keep the demo separate. Start with the [POST handler](app/api/exports/route.ts) in an authenticated Node App Router route. Put the request record in your app's database before connecting a worker. Give each request a unique owner and request ID pair. Record the approved input snapshot, target and job version once, with space to save the returned run ID.
 
@@ -75,7 +75,7 @@ Keep the local worker and demo cookie on loopback. Before switching to a deploye
 
 ### What if the table shows only one page?
 
-Run [the snapshot test](snapshot.test.mjs) with Node 24.20+ on the 24.x line. It uses synthetic rows and needs no install.
+Run [the snapshot test](snapshot.test.mjs) with Node 24.24+ on the 24.x line. It uses synthetic rows and needs no install.
 
 ```sh
 node --test snapshot.test.mjs
@@ -98,7 +98,7 @@ Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local 
 
 ## Try the worker offline
 
-Use Node 24.20+ on the 24.x line. If you already have the starter, skip to the exercise below.
+Use Node 24.24+ on the 24.x line. If you already have the starter, skip to the exercise below.
 
 To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app), choose a new directory outside any npm workspace. This fetches the generator and a pinned copy of the starter. It skips installing app dependencies and creating a Git repository.
 
