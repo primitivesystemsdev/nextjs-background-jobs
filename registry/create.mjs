@@ -85,6 +85,7 @@ for (const name of [
   files.set(name, read(name));
 for (const name of [
   "app/api/exports/route.ts",
+  "app/export-status.ts",
   "jobs/report.ts",
   "next.config.mjs",
 ]) {

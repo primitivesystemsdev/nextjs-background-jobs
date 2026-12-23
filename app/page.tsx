@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { exportStatus } from "./export-status";
 
 type Item = {
   id: string;
@@ -11,7 +12,9 @@ type Item = {
 const api = "/api/exports";
 
 function Result({ id }: { id: string }) {
-  const [status, setStatus] = useState("checking");
+  const [state, setState] = useState<ReturnType<typeof exportStatus> | null>(
+    null,
+  );
   const [attempt, setAttempt] = useState(0);
   const url = api + "?id=" + id;
   useEffect(() => {
@@ -26,11 +29,11 @@ function Result({ id }: { id: string }) {
         if (!r.ok) throw Error();
         const { status } = await r.json();
         if (controller.signal.aborted) return;
-        setStatus(status);
-        if (status === "queued" || status === "running")
-          timer = setTimeout(poll, 950);
+        const next = exportStatus(status);
+        setState(next);
+        if (next.action === "poll") timer = setTimeout(poll, 950);
       } catch {
-        if (!controller.signal.aborted) setStatus("unavailable");
+        if (!controller.signal.aborted) setState(exportStatus(null));
       }
     }
     poll();
@@ -40,23 +43,21 @@ function Result({ id }: { id: string }) {
     };
   }, [url, attempt]);
 
-  if (status === "succeeded")
-    return <a href={url + "&file=1"}>Verify and download ↓</a>;
-  if (status === "unavailable")
+  if (state?.action === "download")
+    return <a href={url + "&file=1"}>{state.label}</a>;
+  if (state?.action === "check")
     return (
-      <button className="retry" onClick={() => setAttempt((n) => n + 1)}>
-        Check again
+      <button
+        className="retry"
+        onClick={() => {
+          setState(null);
+          setAttempt((n) => n + 1);
+        }}
+      >
+        {state.label}
       </button>
     );
-  return (
-    <span role="status">
-      {status === "failed"
-        ? "Job failed"
-        : status === "checking"
-          ? "Checking…"
-          : "Preparing file…"}
-    </span>
-  );
+  return <span role="status">{state?.label ?? "Checking…"}</span>;
 }
 
 export default function Page() {
@@ -78,11 +79,13 @@ export default function Page() {
   async function submit(id: string) {
     setBusy(true);
     try {
+      const sent = performance.now();
       const result = await fetch(api + "?id=" + id, { method: "POST" });
       const data = await result.json();
+      const elapsed = Math.round(performance.now() - sent);
       setNotice(
         result.ok
-          ? "Receipt saved. You can close this tab and return later."
+          ? `Receipt saved. HTTP ${result.status} in ${elapsed} ms. You can close this tab and return later.`
           : data.error || "Check the local worker and retry.",
       );
       await load();
