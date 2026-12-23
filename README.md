@@ -6,23 +6,23 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 ## Run locally
 
-**Using npm 12?** [Run the same export and recovery exercise with packages from npm](registry/README.md). The separate app uses the registry SDK. Choose the npm 11 setup below for signed SDK and CLI archives with job validation.
+**Adding your first worker?** Start with this standalone app beside your project, outside npm workspaces. Use Node 24.20+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
 
-Use **Node 24.20+ on the 24.x line** and npm 11 on macOS or Linux. [Create a repository from this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it directly.
-
-Before running the commands, check the publisher fingerprint and verifier digest in [verify-tools.mjs](verify-tools.mjs) against the [installation guide](https://primitivesystems.dev/docs/install) and an independent trusted source. If you already cloned your own copy, open its directory and start at `npm ci`.
+[Use this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it. From a fresh checkout, review [setup.mjs](setup.mjs) and compare the publisher fingerprint and verifier digest in [verify-tools.mjs](verify-tools.mjs) with the [installation guide](https://primitivesystems.dev/docs/install) and an independent trusted source. Then run one command in the starter root.
 
 ```sh
-git clone https://github.com/primitivesystemsdev/nextjs-background-jobs.git &&
-cd nextjs-background-jobs &&
-npm ci --ignore-scripts &&
-npm run check &&
-npm run dev
+node setup.mjs
 ```
 
-Open [127.0.0.1:4470](http://127.0.0.1:4470). Choose **Generate CSV** and then **Verify and download**. Check the first three rows against the preview. Refresh the page to see the saved receipt. Stop with Ctrl+C.
+Setup replaces this checkout's `node_modules` using `npm ci --ignore-scripts` and runs `npm run check`. It downloads dependencies and the pinned release verifier, verifies the installed SDK and CLI against the signed release, validates [the job](jobs/report.ts), builds Next.js and tests recovery on loopback. No hosted job is submitted. A failed step stops setup.
 
-`npm run check` fetches the [release verifier](verify-tools.mjs), checks its pinned digest, verifies the installed SDK and CLI against the signed release, validates [the job](jobs/report.ts), builds Next.js and runs the recovery test. If any step fails, stop before starting the app. Once verified and built, `npm test` uses loopback only and temporary storage.
+Look for `Verified SDK and CLI 0.2.0` and a local receipt with `"lostResponseRecovered":true`, `"workerWrites":1` and `"bytes":4107`. Setup starts the tested build and its local worker. Open [127.0.0.1:4470](http://127.0.0.1:4470), choose **Generate CSV**, then **Verify and download**. Refresh to see your saved receipt. Stop with Ctrl+C.
+
+| What you want | Command |
+| --- | --- |
+| Install, verify and exit without leaving servers running | `node setup.mjs --check` |
+| Edit the verified checkout with hot reload | `npm run dev` |
+| Repeat the recovery test offline after a verified build | `npm test` |
 
 ### Why did npm ci stop with EALLOWREMOTE?
 
@@ -51,11 +51,20 @@ A rejection on a later attempt cannot tell you what happened to the original. Ke
 
 ## Adapt it to your app
 
+### Your first change in an existing Next.js app
+
+Keep the demo separate. Start with the [POST handler](app/api/exports/route.ts) in an authenticated Node App Router route. Put the request record in your app's database before connecting a worker. Give each request a unique owner and request ID pair. Record the approved input snapshot, target and job version once, with space to save the returned run ID.
+
+Test the handoff with a synthetic report. Interrupt the reply after acceptance, then resubmit the stored input with the original key. Check that the same owner gets the original run and a different user cannot see or download it. See the [Postgres example with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter) for durable storage and access checks.
+
+Keep the local worker and demo cookie on loopback. Before switching to a deployed job, enforce quotas, recheck current access on every read and require artifact expiry. Use a server-only SDK client with a key restricted to `read,run`. Only send approved, non-sensitive inputs [within the limits](https://primitivesystems.dev/limits).
+
+### Where to change the report
+
 - [The route](app/api/exports/route.ts) records the owner and request ID before submitting. Keep the same input and idempotency key on recovery. Persist the input snapshot, target project and job version when replacing the fixed sample.
 - [The worker](worker.mjs) schedules queued rows again on startup. The 1.5-second delay makes the pending state visible. A restart can repeat a calculation. A conditional update protects the result. For external effects, enforce uniqueness at their destination.
 - [The page](app/page.tsx) checks status separately from download. The route matches the file ID returned by the job, checks the expected name, type, 4,107 bytes and SHA-256, then verifies the downloaded bytes. Run `node --test reader.test.mjs` to exercise the handler without starting either server. When adapting the [job](jobs/report.ts), update the [manifest](jobs/report.json), preview, route and [test expectations](verify.mjs) together. Use an independent expected result for your input.
 - Restart both processes after updating. The old worker omits the returned ID, so the updated route refuses its downloads. The updated worker reuses the single file ID stored for each successful demo row. Existing rows need no migration. Only the exact expected file can pass. The local fixture has no expiry. The route checks a supplied expiry before and after download. Require an expiry when switching to hosted files.
-- For real users, replace the local cookie and SQLite with authenticated sessions, shared durable storage, expiry and quotas. [See a Postgres implementation with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter). Keep database reads and credentials on the server. [Check workload limits](https://primitivesystems.dev/limits) before choosing a hosted worker.
 
 Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local data stays in `.receipts/` until you remove it. This demo measures local recovery only. Do not expose it to the internet.
 
