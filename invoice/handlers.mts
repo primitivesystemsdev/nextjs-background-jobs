@@ -21,6 +21,16 @@ function reply(status: number, value: object = {}, location?: string) {
   return Response.json(value, { status, headers });
 }
 
+// POST and GET must use the same serialization, including the order of the amounts.
+function inputFor(amounts: readonly number[]) {
+  if (!Array.isArray(amounts) || !amounts.length) return null;
+  for (const n of amounts) {
+    if (!Number.isInteger(n) || n < 0 || n > 2_147_483_647) return null;
+  }
+  const bytes = Buffer.from(JSON.stringify(amounts));
+  return bytes.length <= 256 * 1024 ? bytes : null;
+}
+
 export function invoiceHandlers(lookup: Lookup) {
   async function handle(request: Request) {
     const url = new URL(request.url);
@@ -38,29 +48,33 @@ export function invoiceHandlers(lookup: Lookup) {
     } catch {
       return reply(503, { error: "worker_unavailable" });
     }
-    if (request.method === "POST") {
+    if (typeof queue.readJobStatusChecked !== "function" || typeof queue.requestJobChecked !== "function") {
+      return reply(503, { error: "checked_client_required" });
+    }
+    const input = inputFor(current.cents);
+    if (!input) return reply(422);
+    const submit = request.method === "POST";
+    if (submit) {
       // Next may supply an empty stream even on a bodyless POST.
       const reader = request.body?.getReader();
       if (reader && !(await reader.read()).done) {
         void reader.cancel().catch(() => {});
         return reply(400);
       }
-      const amounts = current.cents;
-      // Nonnegative 32-bit cents fit safely in aggregate at the client's 256 KiB limit.
-      if (!Array.isArray(amounts) || !amounts.length) return reply(422);
-      for (const n of amounts) {
-        if (!Number.isInteger(n) || n < 0 || n > 2_147_483_647) return reply(422);
-      }
-      const saved = await queue.requestJob(key, Buffer.from(JSON.stringify(amounts)));
-      if (!saved.ok) {
-        return saved.outcome === "not_started" ? reply(422) : reply(503, { error: "save_unknown" });
-      }
-      const { status } = saved.receipt;
-      return reply(status === "pending" ? 202 : 200, { status }, url.pathname + "?id=" + id);
     }
 
-    const read = await queue.readJobStatus(key);
-    if (!read.ok) return reply(503, { error: "status_unavailable" });
+    // A lookup by ID alone can return an older invoice after a lost POST reply.
+    const read = submit
+      ? await queue.requestJobChecked(key, input)
+      : await queue.readJobStatusChecked(key, input);
+    if (!read.ok) {
+      if (read.outcome === "conflict") return reply(409, { error: "id_conflict" });
+      return reply(503, { error: submit ? "save_unknown" : "status_unavailable" });
+    }
+    if (submit) {
+      const { status } = read.receipt;
+      return reply(status === "pending" ? 202 : 200, { status }, url.pathname + "?id=" + id);
+    }
     if (read.receipt.status === "pending") return reply(202, { status: "pending" });
     const result = await queue.readJobResult(read.receipt);
     if (!result.ok) return reply(503, { error: "result_unavailable" });
@@ -69,7 +83,9 @@ export function invoiceHandlers(lookup: Lookup) {
         !("count" in value) || value.count !== current.cents.length ||
         !("total" in value) || typeof value.total !== "number" ||
         !Number.isSafeInteger(value.total) || value.total < 0) return reply(502);
-    if ((await lookup(request, id))?.owner !== owner) return reply(404);
+    const latest = await lookup(request, id);
+    if (latest?.owner !== owner) return reply(404);
+    if (!inputFor(latest.cents)?.equals(input)) return reply(409, { error: "snapshot_changed" });
     return reply(200, { count: value.count, total: value.total });
   }
 
