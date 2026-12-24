@@ -163,6 +163,21 @@ test("pause while hidden and ignore late replies", async (t) => {
   assert.deepEqual(view.labels, ["Queued…"]);
 });
 
+test("a missing demo session stops before reading a fresh list", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, { method = "GET" }) => {
+    calls.push(method);
+    return method === "POST"
+      ? Response.json({}, { status: 401 })
+      : Response.json({ exports: [] });
+  });
+
+  const reply = await submitExport(randomUUID());
+  assert.equal(reply.items, null);
+  assert.match(reply.notice, /cookies.*reload/);
+  assert.deepEqual(calls, ["POST"]);
+});
+
 test("a stalled receipt body gets one fresh read, never a second POST", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const id = randomUUID();

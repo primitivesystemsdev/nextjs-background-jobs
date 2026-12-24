@@ -45,10 +45,19 @@ export async function submitExport(id: string) {
   let problem = "";
   try {
     const sent = performance.now();
-    const { result, data } = await readReply(async (signal) => {
+    const reply = await readReply(async (signal) => {
       const result = await fetch(api + "?id=" + id, { method: "POST", signal });
+      if (result.status === 401) return null;
       return { result, data: await result.json() };
     });
+    // A list read without the demo cookie would start a new, empty session.
+    if (!reply)
+      return {
+        items: null,
+        notice:
+          "Missing demo session. Check cookies for 127.0.0.1, then reload. Earlier exports stay with their original session.",
+      };
+    const { result, data } = reply;
     const elapsed = Math.round(performance.now() - sent);
     if (result.ok)
       receipt = `Receipt saved. HTTP ${result.status} in ${elapsed} ms.`;
