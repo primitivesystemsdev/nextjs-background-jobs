@@ -360,8 +360,17 @@ test("serve only the returned report for the requesting owner", async (t) => {
     assert.ok(found.notice.includes(key.slice(0, 8)));
     assert.doesNotMatch(found.notice, /HTTP 202/);
 
+    // A stale Recover button can point at another checkout on the same port.
+    scenario = "stale";
+    const missing = randomUUID();
+    const stale = await submitExport(missing, "recover");
+    assert.equal(stale.items, null);
+    assert.match(stale.notice, /original checkout/);
+    const check = origin + "/api/exports?id=" + missing;
+    assert.equal((await GET(request("a", "GET", check))).status, 404);
+
     scenario = "offline";
-    const unavailable = await submitExport(key);
+    const unavailable = await submitExport(key, "recover");
     assert.equal(unavailable.items, null);
     assert.match(unavailable.notice, /HTTP 200.*Reload/);
 
@@ -369,7 +378,7 @@ test("serve only the returned report for the requesting owner", async (t) => {
     const changed = await submitExport(key);
     assert.equal(changed.items, null);
     assert.match(changed.notice, /original browser/);
-    assert.deepEqual(replies, [202, 200, 200]);
+    assert.deepEqual(replies, [202, 404, 200, 200]);
     assert.deepEqual(requests, ["/v1/jobs/report/runs"]);
   });
 
@@ -407,8 +416,10 @@ test("serve only the returned report for the requesting owner", async (t) => {
     assert.equal((await post(lost)).status, 409);
     assert.equal((await recent()).rejected, 0);
     reply = () => Response.json({ id: "run_" + "4".repeat(32) });
-    assert.equal((await post(lost)).status, 202);
-    assert.equal((await post(lost)).status, 200);
+    const recover = lost.replace("?id=", "?recover=");
+    assert.equal((await post(recover, "b")).status, 404);
+    assert.equal((await post(recover)).status, 202);
+    assert.equal((await post(recover)).status, 200);
     assert.ok(sends[0][0]);
     assert.deepEqual(sends, Array(3).fill(sends[0]));
   });

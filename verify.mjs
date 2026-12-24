@@ -89,6 +89,8 @@ const requestId = randomUUID();
 const path = api + "?id=" + requestId;
 const post = (cookie, site = origin) =>
   fetch(path, { method: "POST", headers: { cookie, origin: site } });
+const recover = (cookie, id = requestId) =>
+  fetch(api + "?recover=" + id, { method: "POST", headers: { cookie, origin } });
 const get = (cookie, file = false) =>
   fetch(path + (file ? "&file=1" : ""), { headers: { cookie } });
 try {
@@ -97,6 +99,9 @@ try {
     bob = await session();
   assert.notEqual(alice, bob);
   assert.equal((await post(alice, "https://example.org")).status, 403);
+  // A different checkout can serve the same local URL with no record of this ID.
+  assert.equal((await recover(alice)).status, 404);
+  assert.equal((await get(alice)).status, 404);
   const lost = await post(alice);
   assert.equal(lost.status, 503);
   assert.equal((await lost.json()).id, requestId);
@@ -115,9 +120,11 @@ try {
   assert.equal((await post(bob)).status, 404);
   assert.equal((await get(bob, true)).status, 404);
   assert.equal((await get(alice)).status, 409);
-  const saved = await post(alice);
+  assert.equal((await recover(bob)).status, 404);
+  const saved = await recover(alice);
   assert.equal(saved.status, 202);
   assert.equal((await saved.json()).run, run);
+  assert.equal((await recover(alice)).status, 200);
   assert.equal((await post(alice)).status, 200);
   assert.equal(receipts().length, 1);
   assert.equal((await get(bob)).status, 404);

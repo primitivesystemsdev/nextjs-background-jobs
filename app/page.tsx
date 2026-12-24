@@ -49,9 +49,9 @@ export default function Page() {
       });
     return () => controller.abort();
   }, []);
-  async function submit(id: string) {
+  async function submit(id: string, mode: "new" | "recover") {
     setBusy(true);
-    const next = await submitExport(id);
+    const next = await submitExport(id, mode);
     setItems(next.items);
     setNotice(next.notice);
     setBusy(false);
@@ -74,7 +74,7 @@ export default function Page() {
           ) : (
             <button
               disabled={busy}
-              onClick={() => submit(crypto.randomUUID())}
+              onClick={() => submit(crypto.randomUUID(), "new")}
             >
               {busy ? "Connecting…" : "Generate CSV"}
             </button>
@@ -135,7 +135,7 @@ export default function Page() {
               <button
                 className="retry"
                 disabled={busy}
-                onClick={() => submit(item.id)}
+                onClick={() => submit(item.id, "recover")}
               >
                 Recover request
               </button>

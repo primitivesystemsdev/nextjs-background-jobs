@@ -40,13 +40,15 @@ export function recentExports(signal?: AbortSignal): Promise<Item[]> {
   }, signal);
 }
 
-export async function submitExport(id: string) {
+export async function submitExport(id: string, mode: "new" | "recover" = "new") {
+  // Omit id on recovery so an older route cannot start a new export either.
+  const url = api + (mode === "recover" ? "?recover=" : "?id=") + id;
   let receipt = "";
   let problem = "";
   try {
     const sent = performance.now();
     const reply = await readReply(async (signal) => {
-      const result = await fetch(api + "?id=" + id, { method: "POST", signal });
+      const result = await fetch(url, { method: "POST", signal });
       if (result.status === 401) return null;
       return { result, data: await result.json() };
     });
@@ -58,6 +60,12 @@ export async function submitExport(id: string) {
           "Missing demo session. Check cookies for 127.0.0.1, then reload. Earlier exports stay with their original session.",
       };
     const { result, data } = reply;
+    if (mode === "recover" && result.status === 404)
+      return {
+        items: null,
+        notice:
+          "Request not found here. Reopen the original checkout in the original browser session.",
+      };
     const elapsed = Math.round(performance.now() - sent);
     if (result.ok)
       receipt = `Receipt saved. HTTP ${result.status} in ${elapsed} ms.`;
