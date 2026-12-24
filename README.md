@@ -48,6 +48,8 @@ The local worker goes from queued to success or failure. For other [SDK statuses
 
 Stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Generate a fresh export. The worker commits the request and drops the connection. Restart with `npm run dev` and reload in the same browser. Choose **Recover request** to retrieve the original run. Generating another export would create a new request.
 
+Use the original checkout, saved data and browser session. Reload tabs left open across an upgrade. **Recover request** checks that this session already owns the request before it contacts the worker. If it cannot find the request here, stop and return to the original copy. A fresh checkout can use the same local address without having your saved requests.
+
 | What the automated test does | Expected result |
 | --- | --- |
 | Pause processing, lose the response and restart both processes | One queued row. The requesting browser can recover its run ID. |

@@ -76,15 +76,19 @@ export async function POST(req: NextRequest) {
   if (!local(req)) return respond(403);
   const user = owner(req);
   if (!user) return respond(401);
-  const id = req.nextUrl.searchParams.get("id") ?? "";
+  const recovery = req.nextUrl.searchParams.get("recover");
+  const id = recovery ?? req.nextUrl.searchParams.get("id") ?? "";
   if (!uuid.test(id)) return respond(400);
   const db = database();
   try {
     // Persist the owner and logical request before contacting the worker. This
     // single fixed input is part of the key; a real app must also store it.
-    const first = db
-      .prepare("INSERT OR IGNORE INTO exports (id,owner,created) VALUES(?,?,?)")
-      .run(id, user, Date.now());
+    // A tab can outlive this checkout. Recovery must find its original row.
+    const first =
+      recovery === null &&
+      db
+        .prepare("INSERT OR IGNORE INTO exports (id,owner,created) VALUES(?,?,?)")
+        .run(id, user, Date.now()).changes;
     const row = owned(db, id, user);
     if (!row) return respond(404);
     if (row.run) return respond(200, { id, run: row.run });
@@ -95,7 +99,7 @@ export async function POST(req: NextRequest) {
         `INSERT INTO submissions (id,state) VALUES (?,?)
          ON CONFLICT(id) DO UPDATE SET state='uncertain' WHERE state!='rejected'`,
       )
-      .run(id, first.changes ? "first" : "uncertain");
+      .run(id, first ? "first" : "uncertain");
     if (!attempt.changes) return rejected(id);
     const input = { accountId: "demo", month: "2026-11" };
     const key = "report:" + hash("sha256", JSON.stringify([user, id, input]));
