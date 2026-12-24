@@ -104,14 +104,22 @@ To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/cr
 
 ```sh
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/47ba84556c297a070930330912f631f8a014931c \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/252a358b18f5346c09556f6f464fc6f1e6b8592c \
   --use-npm --skip-install --disable-git --yes &&
 cd receipt-app
 ```
 
 The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally).
 
-For a calculation that can finish after the caller exits, [try the invoice worker](invoice/README.md). In `receipt-app`, check that `invoice/try.mjs` exists before downloading the worker. Stay in `receipt-app` for the handoff after the generator creates `invoice-worker/`.
+**Let the caller exit.** The invoice example uses a synthetic owner and runs in separate Node processes without starting a server. If `invoice/check.mjs` is missing, keep any existing queue with its original worker and start in a fresh copy. Older copies can return a previous total when amounts change under the same ID.
+
+In `receipt-app`, follow [the invoice setup](invoice/README.md#try-the-handoff) through `node --test invoice/check.mjs`. Then try losing the reply.
+
+1. Run `node invoice/try.mjs request` and close the terminal without using the reply.
+2. Reopen the same directory. Run `node invoice/try.mjs read` to check the saved amounts without submitting or running work.
+3. If you see `202 pending` and approve the calculation, run `node invoice/try.mjs work`. Run `node invoice/try.mjs read` again. Expect three amounts totaling 250 cents. If a check fails, inspect the original input and queue before retrying.
+
+For a signed-in app, [load the authorized amounts on the server](invoice/README.md#connect-your-app). For a client sending synthetic amounts, [try the App Router example](invoice/next/README.md).
 
 For a CSV exercise with no further downloads, review [first-export.mjs](first-export.mjs) and run it directly.
 
