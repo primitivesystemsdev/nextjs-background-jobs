@@ -28,7 +28,7 @@ export const POST = handle;
 export const GET = handle;
 ```
 
-The server calls your session lookup on each read. Use a stable owner unique to the user and tenant. A cached lookup or the original request's cookies can miss a sign-out in another tab. If you need immediate revocation, check live session state. Keep your app’s write protections, limit concurrent streams per user and [check proxy buffering](https://nextjs.org/docs/app/guides/self-hosting#streaming-and-suspense).
+The server calls your session lookup on each read. Use a stable owner unique to the user and tenant. A cached lookup or the original request's cookies can miss a sign-out in another tab. If you need immediate revocation, check live session state. [Try the Better Auth sign-out test](better-auth/README.md). Keep your app’s write protections, limit concurrent streams per user and [check proxy buffering](https://nextjs.org/docs/app/guides/self-hosting#streaming-and-suspense).
 
 ## Update the page
 
