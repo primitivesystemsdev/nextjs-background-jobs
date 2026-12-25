@@ -23,6 +23,8 @@ Expect two 200 results, one with `{"count":3,"total":250}` and one with `{"count
 
 ## Connect the route to a signed-in app
 
+Already using Better Auth? [Check the session on every invoice read](better-auth/README.md), including after sign-out.
+
 In a separate trusted Next.js App Router project, add `/invoice-worker/` to the app’s `.gitignore`. Run the same `npx` command from the app root with no existing `invoice-worker/`. Copy [adapter.mts](adapter.mts) to `invoice.ts` in that root. Use an unused `/invoices` path with no base path or trailing slash. Add `app/invoices/[[...id]]/route.ts` so the handler receives `POST /invoices`, `POST /invoices/requests/confirm` and `GET /invoices/:id`. A single `[id]` segment misses the confirmation path.
 
 ```ts
