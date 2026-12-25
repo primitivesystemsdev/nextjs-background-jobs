@@ -1,6 +1,6 @@
 # Return 202 from a Next.js invoice route
 
-Two users submit `november`. One gets a total of 250 cents, the other 7. When the second user loses the POST reply, they can check the save without submitting again.
+Two users submit `november`. One gets a total of 250 cents, the other 7. When the second user loses the POST reply, they can check the save without submitting again. If the tab stays open, [show when the invoice is ready](EVENTS.md) with server-sent events.
 
 Use a self-hosted Node app and a private, persistent disk on one machine. This example accepts **synthetic** amounts from the caller. For actual invoices, [load an authorized snapshot on the server](../README.md). Keep a simple sum inline in production.
 
@@ -10,7 +10,7 @@ Use Node 24.24+ on 24.x and npm 11. From the starter root, generate a new worker
 
 ```sh
 cd invoice/next &&
-npx --workspaces=false --ignore-scripts --yes @primitivesystemsdev/first-worker@0.12.0 --init --example
+npx --workspaces=false --ignore-scripts --yes @primitivesystemsdev/first-worker@0.25.0 --init --example
 ```
 
 Stay in `invoice/next/`. Inside the generated `invoice-worker/`, review `route.mjs`, `report.mts` and `first-job/job.json`. Then review [the adapter](adapter.mts), [the browser helper](confirm.mts) and [the test](check.mjs).

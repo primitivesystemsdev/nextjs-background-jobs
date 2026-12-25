@@ -67,7 +67,7 @@ A rejection on a later attempt cannot tell you what happened to the original. Ke
 
 ### Your first change in an existing Next.js app
 
-Running on one machine with persistent disk? [Return 202 from a Next.js invoice route](invoice/next/README.md) and check that two users can reuse one ID across restarts. Try it before installing Next.js. If your app owns the amounts, [load an authorized snapshot](invoice/README.md) instead.
+Running on one machine with persistent disk? [Return 202 from a Next.js invoice route](invoice/next/README.md) and check that two users can reuse one ID across restarts. [Show when a job finishes](invoice/next/EVENTS.md) with server-sent events. Try it before installing Next.js. If your app owns the amounts, [load an authorized snapshot](invoice/README.md) instead.
 
 Keep the demo separate. Start with the [POST handler](app/api/exports/route.ts) in an authenticated Node App Router route. Put the request record in your app's database before connecting a worker. Give each request a unique owner and request ID pair. Record the approved input snapshot, target and job version once, with space to save the returned run ID.
 
