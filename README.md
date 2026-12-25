@@ -100,18 +100,20 @@ Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local 
 
 ## Try the worker offline
 
-Use Node 24.24+ on the 24.x line. If you already have the starter, skip to the exercise below.
+Recovering a submitted CSV? Reopen the original checkout in the same browser session. A new copy has no record of the request.
+
+Use Node 24.24+ on the 24.x line. If you already have the starter, skip to the [offline CSV check](#offline-csv-check).
 
 To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app), choose a new directory outside any npm workspace. This fetches the generator and a pinned copy of the starter. It skips installing app dependencies and creating a Git repository.
 
 ```sh
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/252a358b18f5346c09556f6f464fc6f1e6b8592c \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/89bc261ec02140e557831bae82ad730e1e7925b6 \
   --use-npm --skip-install --disable-git --yes &&
 cd receipt-app
 ```
 
-The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally).
+The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). For the [offline CSV check](#offline-csv-check), skip the invoice setup.
 
 **Let the caller exit.** The invoice example uses a synthetic owner and runs in separate Node processes without starting a server. If `invoice/check.mjs` is missing, keep any existing queue with its original worker and start in a fresh copy. Older copies can return a previous total when amounts change under the same ID.
 
@@ -123,7 +125,9 @@ In `receipt-app`, follow [the invoice setup](invoice/README.md#try-the-handoff) 
 
 For a signed-in app, [load the authorized amounts on the server](invoice/README.md#connect-your-app). For a client sending synthetic amounts, [try the App Router example](invoice/next/README.md).
 
-For a CSV exercise with no further downloads, review [first-export.mjs](first-export.mjs) and run it directly.
+### Offline CSV check
+
+Review [first-export.mjs](first-export.mjs) and run it from the starter root (`receipt-app` above). No further downloads are needed.
 
 ```sh
 node first-export.mjs
@@ -137,20 +141,31 @@ The thread shares the app's lifetime. A production deployment needs a way to pic
 
 For an app with no worker yet, [First Next.js export](skills/first-nextjs-export/SKILL.md) maps a slow route to a stored request, worker and private download. The skill contains only Markdown. It does not install or run the demo.
 
-Developers can preview the GitHub copy over the network with GitHub CLI 2.94.0. These commands use a clean checkout at a published revision of the source repository.
+A fresh copy has only the workload checklist in `.agents/skills/`. To add the implementation skill to this project, review it first. Run these commands offline from the starter root with GitHub CLI 2.94.0. An unzipped copy works too.
 
 ```sh
-rev=$(git rev-parse HEAD)
+test ! -e .agents/skills/first-nextjs-export &&
+test ! -L .agents/skills/first-nextjs-export &&
+gh skill install --from-local . first-nextjs-export --scope project --agent codex &&
+gh skill list --scope project --agent codex
+```
+
+Look for `first-nextjs-export` alongside `primitive-background-jobs`. The checks stop if the destination is taken. Keep the installed copy out of Git because it includes a local path. To undo this step, remove only the copy you added in `.agents/skills/first-nextjs-export/`.
+
+For an optional network preview, use a clean checkout at a published commit of the original repository.
+
+```sh
+rev=$(git rev-parse HEAD) &&
 gh skill preview primitivesystemsdev/nextjs-background-jobs "skills/first-nextjs-export@$rev"
 ```
 
-Or review the file locally. To copy the reviewed skill into another trusted project without network access, run the following from that project's root. Adjust the sibling path and check that `.agents/skills/first-nextjs-export` is free first.
+To copy the reviewed skill into **another trusted project** instead, run this offline from that project's root. Adjust the sibling path and check that `.agents/skills/first-nextjs-export` is free first.
 
 ```sh
 gh skill install --from-local ../nextjs-background-jobs first-nextjs-export --scope project --agent codex
 ```
 
-Codex and GitHub Copilot share that directory. GitHub CLI adds a local source path to the installed file. Keep machine-specific paths out of commits.
+Codex and GitHub Copilot share that directory. Keep machine-specific paths out of commits.
 
 Read [AGENTS.md](AGENTS.md) and the [included workload skill](.agents/skills/primitive-background-jobs/SKILL.md). The skill helps decide when to keep an existing queue. To opt into the read-only docs server, review [.mcp.json.example](.mcp.json.example) and [your client's setup and privacy instructions](https://github.com/primitivesystemsdev/examples/blob/main/docs/mcp-clients.md). Merge the entry into your project configuration only if needed. Never include customer data or secrets in queries.
 
