@@ -13,6 +13,7 @@ For server-approved amounts, [check the authorized snapshot](invoice/README.md) 
 For the root app use npm 11. Review the [setup and release pins](README.md#run-locally). From a standalone checkout, run `node setup.mjs --check` to install and verify without leaving the app running. Omit `--check` to serve the verified build on loopback. Run `npm test` for an offline check after a verified build.
 
 - For a first private export, [map the route to a worker](skills/first-nextjs-export/SKILL.md). The [offline exercise](README.md#try-the-worker-offline) uses a temporary database and two threads.
+- For a self-contained TypeScript calculation, [check the sales total](README.md#does-your-report-return-json) outside this project. Keep paid runs separate. After a Server Action submission, only check the original request.
 - For a JSON calculation on one machine, [try the invoice worker](invoice/README.md). Supply the app’s session checks and immutable snapshots. Use persistent local disk for SQLite. On Vercel Functions, choose shared storage and a separate worker.
 - Keep credentials and source reads outside the job. The [workload checklist](.agents/skills/primitive-background-jobs/SKILL.md) covers when to use an existing networked worker.
 - Preserve the owner check in `app/api/exports/route.ts`, including on retry and download. Never replace a request key after an ambiguous response.
