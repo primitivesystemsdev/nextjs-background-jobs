@@ -6,6 +6,8 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 **Before installing app dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try the worker offline](#try-the-worker-offline). Use your own checkout or get a fresh copy with `create-next-app`.
 
+Bringing your own calculation? [Check a JSON report before installing the CSV app](#does-your-report-return-json).
+
 ## Run locally
 
 **Adding your first worker?** Start with this standalone app beside your project, outside npm workspaces. Use Node 24.24+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
@@ -65,13 +67,48 @@ A rejection on a later attempt cannot tell you what happened to the original. Ke
 
 ## Adapt it to your app
 
+### Does your report return JSON?
+
+The [CSV job](jobs/report.ts) imports the signed SDK and writes a file. Its route expects exactly 4,107 bytes. For a slow calculation over a fixed snapshot, try a standalone TypeScript function instead. Keep live database reads in your app or a networked worker.
+
+Try adding up the same 200 synthetic sales batches. With [gh first-worker v1.12.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/b5b98da405d1f803f28e2ec41d76a1dad092b2e8#install) installed, this runs offline without app dependencies. Installation contacts GitHub. Use Node 24.24+ on 24.x and Bash or Zsh on macOS or Linux. Review the code first. The worker runs it with your permissions.
+
+```sh
+(
+  set -eC
+  trial=$(mktemp -d "$HOME/sales-report.XXXXXXXX")
+  cd "$trial"
+  pwd
+  cat > report.mts <<'TS'
+export function buildReport({ batches }: { batches: number }) {
+  if (!Number.isInteger(batches) || batches < 1 || batches > 200) throw Error()
+  let totalCents = 0
+  for (let i = 1; i <= batches; i++) totalCents += (i * 47 + 13) % 997 + 1
+  return { totalCents }
+}
+TS
+  printf '%s\n' '{"batches":200}' > sample.json
+  gh first-worker init './report.mts#buildReport'
+  node first-job/worker.mjs check-module
+  node first-job/worker.mjs request report-1 < sample.json
+  node first-job/worker.mjs work-checked report-1 --timeout-ms 120000 < sample.json
+  node first-job/worker.mjs result-checked report-1 < sample.json
+)
+```
+
+Expect `{"totalCents":97059}`. For your own report, replace the function and synthetic input in a fresh directory. Keep the named export. If you miss a reply, return to the printed directory and run `node first-job/worker.mjs confirm report-1 < sample.json`. Don’t create another request.
+
+From the printed directory, [stage and compare the finished request](https://github.com/primitivesystemsdev/gh-first-worker/blob/b5b98da405d1f803f28e2ec41d76a1dad092b2e8/README.md#check-a-45-second-report) locally. Stop unless you see `"matchesSavedResult":true`. Keep that shell, stage and input.
+
+For one hosted comparison, start at step 2 of [Next.js Server Actions](https://github.com/primitivesystemsdev/examples/blob/main/examples/next-hosted-report/README.md#prepare-your-report-once). Use the existing stage for the build and keep the printed directory as `$app` for the input. Put the actions in your own authenticated Next.js app with PostgreSQL. Leave this starter’s SDK and lockfile alone. Get approval to upload and activate the job, then separate approval to spend credit on one development run. After submission, use only `check`, even if the reply was lost. Do not submit from the terminal as well.
+
 ### Your first change in an existing Next.js app
 
 Running on one machine with persistent disk? [Return 202 from a Next.js invoice route](invoice/next/README.md) and check that two users can reuse one ID across restarts. [Show when a job finishes](invoice/next/EVENTS.md) with server-sent events. [Stop watching at sign-out](invoice/next/better-auth/README.md) with Better Auth. Try it before installing Next.js. If your app owns the amounts, [load an authorized snapshot](invoice/README.md) instead.
 
 Keep the demo separate. Start with the [POST handler](app/api/exports/route.ts) in an authenticated Node App Router route. Put the request record in your app's database before connecting a worker. Give each request a unique owner and request ID pair. Record the approved input snapshot, target and job version once, with space to save the returned run ID.
 
-Test the handoff with a synthetic report. Interrupt the reply after acceptance, then resubmit the stored input with the original key. Check that the same owner gets the original run and a different user cannot see or download it. See the [Postgres example with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter) for durable storage and access checks.
+For the local CSV demo, test the handoff with a synthetic report. Interrupt the reply after acceptance, then resubmit the stored input with the original key. Check that the same owner gets the original run and a different user cannot see or download it. See the [Postgres example with signed sessions](https://github.com/primitivesystemsdev/examples/tree/main/saas-starter) for durable storage and access checks.
 
 Keep the local worker and demo cookie on loopback. Before switching to a deployed job, enforce quotas, recheck current access on every read and require artifact expiry. Use a server-only SDK client with a key restricted to `read,run`. Only send approved, non-sensitive inputs [within the limits](https://primitivesystems.dev/limits).
 
