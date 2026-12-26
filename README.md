@@ -145,7 +145,7 @@ To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/cr
 
 ```sh
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/89bc261ec02140e557831bae82ad730e1e7925b6 \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/6bc2274bd36ceedadd777f8158f335051cd60021 \
   --use-npm --skip-install --disable-git --yes &&
 cd receipt-app
 ```
