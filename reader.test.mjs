@@ -382,6 +382,63 @@ test("serve only the returned report for the requesting owner", async (t) => {
     assert.deepEqual(requests, ["/v1/jobs/report/runs"]);
   });
 
+  await t.test("recover past ten newer exports in the same session", async (t) => {
+    // Keep every timestamp identical to exercise the tie-breaker.
+    t.mock.method(Date, "now", () => 1_800_000_000_000);
+    const worker = globalThis.fetch;
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (path, options = {}) => {
+      if (!String(path).startsWith("/api/exports")) return worker(path, options);
+      const method = options.method || "GET";
+      calls.push([method, path]);
+      return (method === "POST" ? POST : GET)(request("c", method, origin + path));
+    });
+    const id = randomUUID();
+    const sent = [];
+    const saved = "run_" + "9".repeat(32);
+    submit = ({ headers }) => {
+      sent.push(headers["idempotency-key"]);
+      if (sent.length === 1) throw Error("reply lost");
+      return Response.json({ id: saved });
+    };
+    assert.equal((await submitExport(id)).items[0].run, null);
+
+    const db = new DatabaseSync(join(dir, "owners.sqlite"));
+    try {
+      const newer = () =>
+        db.prepare("INSERT INTO exports (id,owner,created) VALUES(?,?,?)").run(
+          randomUUID(),
+          hash("sha256", "c".repeat(64)),
+          Date.now(),
+        );
+      for (let i = 0; i < 10; i++) newer();
+      const { items, older } = await recentExports();
+      assert.equal(items.length, 10);
+      assert.equal(older, items.at(-1).id);
+      newer(); // Another tab added an export after this page was read.
+      const path = "/api/exports?before=" + older;
+      for (const who of ["a", "x"]) {
+        const denied = await GET(request(who, "GET", origin + path));
+        assert.equal(denied.status, 404);
+        assert.equal(denied.headers.get("set-cookie"), null);
+      }
+      const previous = await recentExports(undefined, older);
+      assert.deepEqual(previous.items.map((row) => row.id), [id]);
+      assert.equal(previous.older, undefined);
+      assert.equal(sent.length, 1);
+      const recovered = await submitExport(id, "recover", older);
+      assert.deepEqual(calls.slice(-2), [
+        ["POST", "/api/exports?recover=" + id],
+        ["GET", path],
+      ]);
+      assert.equal(recovered.items[0].run, saved);
+      assert.ok(sent[0]);
+      assert.deepEqual(sent, [sent[0], sent[0]]);
+    } finally {
+      db.close();
+    }
+  });
+
   await t.test("only a first rejection is final", async () => {
     const base = origin + "/api/exports";
     const target = () => base + "?id=" + randomUUID();

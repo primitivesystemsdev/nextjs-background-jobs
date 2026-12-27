@@ -32,14 +32,18 @@ function Result({ id }: { id: string }) {
 }
 
 export default function Page() {
-  const [items, setItems] = useState<Item[] | null>(null);
+  const [before, setBefore] = useState<string>();
+  const [{ items, older }, setPage] = useState<{
+    items: Item[] | null;
+    older?: string;
+  }>({ items: null });
   const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    recentExports(controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setItems(rows);
+    recentExports(controller.signal, before)
+      .then((page) => {
+        if (!controller.signal.aborted) setPage(page);
       })
       .catch((e) => {
         if (!controller.signal.aborted) setNotice(e.message);
@@ -48,11 +52,17 @@ export default function Page() {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [before]);
+  function browse(cursor?: string) {
+    setBusy(true);
+    setNotice("");
+    setPage({ items: null });
+    setBefore(cursor);
+  }
   async function submit(id: string, mode: "new" | "recover") {
     setBusy(true);
-    const next = await submitExport(id, mode);
-    setItems(next.items);
+    const next = await submitExport(id, mode, before);
+    setPage(next);
     setNotice(next.notice);
     setBusy(false);
   }
@@ -69,7 +79,11 @@ export default function Page() {
             Export 200 sample batches in the background. Only this browser
             session can collect the file.
           </p>
-          {!busy && !items ? (
+          {before ? (
+            <button disabled={busy} onClick={() => browse()}>
+              Latest exports
+            </button>
+          ) : !busy && !items ? (
             <a href="/">Reload recent exports</a>
           ) : (
             <button
@@ -108,9 +122,9 @@ export default function Page() {
       </section>
       <p role="status">{notice}</p>
       <section>
-        <h2>Recent exports</h2>
+        <h2>{before ? "Earlier exports" : "Recent exports"}</h2>
         {items?.length === 0 && (
-          <p className="empty">Your last ten requests will appear here.</p>
+          <p className="empty">No exports on this page.</p>
         )}
         {items?.map((item) => (
           <article key={item.id}>
@@ -142,6 +156,15 @@ export default function Page() {
             )}
           </article>
         ))}
+        {older && (
+          <button
+            className="retry"
+            disabled={busy}
+            onClick={() => browse(older)}
+          >
+            Older exports
+          </button>
+        )}
       </section>
       <footer>
         <span>Local SQLite demo. No hosted jobs or charges.</span>
