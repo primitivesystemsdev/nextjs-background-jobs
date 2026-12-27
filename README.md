@@ -4,13 +4,17 @@ A customer starts a sales export and closes the tab. The server restarts. When t
 
 This App Router starter uses the [Primitive TypeScript SDK](https://github.com/primitivesystemsdev/typescript-sdk), a loopback worker and two SQLite databases. The worker accepts the request before it generates the file. No signup, cloud key or payment is required.
 
+**Missing a CSV receipt?** Reopen the original checkout in the same browser session. Read [Recent exports](#did-the-request-or-the-worker-time-out) first. **Generate CSV** starts a new request.
+
+**Already have a Next.js app?** [Try a PostgreSQL worker or a fixed-input report offline](#choose-a-worker-for-an-existing-app) without installing this starter.
+
 **Before installing app dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try the worker offline](#try-the-worker-offline). Use your own checkout or get a fresh copy with `create-next-app`.
 
 Bringing your own calculation? [Check a JSON report before installing the CSV app](#does-your-report-return-json).
 
 ## Run locally
 
-**Adding your first worker?** Start with this standalone app beside your project, outside npm workspaces. Use Node 24.24+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
+**Trying the standalone CSV app?** Keep it beside your project, outside npm workspaces. Use Node 24.24+ on the 24.x line and npm 11 on macOS or Linux. With npm 12 or a policy that excludes remote archives, use the [separate registry setup](registry/README.md).
 
 [Use this template](https://github.com/new?template_owner=primitivesystemsdev&template_name=nextjs-background-jobs) or clone it. From a fresh checkout, review [setup.mjs](setup.mjs) and compare the publisher fingerprint and verifier digest in [verify-tools.mjs](verify-tools.mjs) with the [installation guide](https://primitivesystems.dev/docs/install) and an independent trusted source. Then run one command in the starter root.
 
@@ -66,6 +70,27 @@ The local worker returns 422 before queueing an invalid request. If that was the
 A rejection on a later attempt cannot tell you what happened to the original. Keep its ID and use **Recover request** after resolving the problem. The same rule applies to overlapping attempts and saved requests from older versions. A saved run takes priority over a late error. See [the route tests](reader.test.mjs). Check your own service’s acceptance and retry rules before using this approach.
 
 ## Adapt it to your app
+
+### Choose a worker for an existing app
+
+If you already sent a request, skip setup. Return to the original app, account and database. Use the same request ID. Never start another report to find the first one.
+
+| What the report needs | Where it runs | After a lost reply |
+| --- | --- | --- |
+| Live orders from PostgreSQL | A separate worker reads the orders | Use `await orderReport(id, month).confirm()` with the original month. |
+| All input fixed before the calculation starts | A Server Action submits a pure TypeScript calculation | If approval may have gone through, call only `check(id)`. |
+
+To try both examples offline, [download `next-offline-c1dea2ef.zip`](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef). Compare its SHA-256 with the release before extracting it into a new empty folder outside your app. Keep the bundled `node_modules/` there. Review `next-offline/START.md` and the tests.
+
+From `next-offline/` on macOS or Linux, use Bash or Zsh and Node 24.24+ on 24.x. Unset the optional test socket even if it looks empty.
+
+```sh
+unset NEXT_REPORT_TEST_SOCKET &&
+node --test examples/next-postgres/client.test.mjs &&
+node --test examples/next-hosted-report/report.test.mjs
+```
+
+Expect five PostgreSQL client tests and three Server Action tests. They simulate the database and hosted service. No install, server or account is needed. Follow the matching guide in `START.md` to connect your app.
 
 ### Does your report return JSON?
 
