@@ -150,6 +150,9 @@ export async function GET(req: NextRequest) {
   if (!local(req)) return respond(403);
   const user = owner(req);
   const id = req.nextUrl.searchParams.get("id");
+  const before = req.nextUrl.searchParams.get("before");
+  if (before !== null && (!user || id !== null || !uuid.test(before)))
+    return respond(404);
   if (!user) {
     if (id !== null) return respond(404);
     const res = respond(200, { exports: [] });
@@ -163,12 +166,26 @@ export async function GET(req: NextRequest) {
   }
   const db = database();
   try {
-    if (id === null)
+    if (id === null) {
+      // Use the last visible request as a boundary. New exports in another
+      // tab must not shift the next page. Timestamps alone can tie.
+      const edge = before
+        ? db
+            .prepare("SELECT created,rowid FROM exports WHERE owner=? AND id=?")
+            .get(user, before)
+        : null;
+      if (before && !edge) return respond(404);
+      const filter = edge ? " AND (created,rowid) < (?,?)" : "";
+      const rows = db
+        .prepare(
+          exportRows + filter + " ORDER BY created DESC, rowid DESC LIMIT 11",
+        )
+        .all(user, ...(edge ? [edge.created, edge.rowid] : []));
       return respond(200, {
-        exports: db
-          .prepare(exportRows + " ORDER BY created DESC, rowid DESC LIMIT 10")
-          .all(user),
+        exports: rows.slice(0, 10),
+        older: rows.length > 10 ? rows[9].id : undefined,
       });
+    }
     if (!uuid.test(id)) return respond(404);
     const row = owned(db, id, user);
     if (!row) return respond(404);

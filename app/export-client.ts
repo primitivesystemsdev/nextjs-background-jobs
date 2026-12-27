@@ -30,17 +30,36 @@ async function readReply<T>(
   }
 }
 
-export function recentExports(signal?: AbortSignal): Promise<Item[]> {
+export function recentExports(
+  signal?: AbortSignal,
+  before?: string,
+): Promise<{ items: Item[]; older?: string }> {
+  const url = before ? api + "?before=" + encodeURIComponent(before) : api;
   return readReply(async (readSignal) => {
-    const response = await fetch(api, { cache: "no-store", signal: readSignal });
+    const response = await fetch(url, { cache: "no-store", signal: readSignal });
+    if (before && response.status === 404)
+      throw Error(
+        "Reopen the original checkout in the original browser session.",
+      );
     if (!response.ok) throw Error("Open the demo on http://127.0.0.1:4470.");
-    const items = (await response.json()).exports;
-    if (!Array.isArray(items)) throw Error("Could not read recent exports.");
-    return items;
+    const { exports: items, older } = await response.json();
+    if (
+      !Array.isArray(items) ||
+      (older !== undefined &&
+        (typeof older !== "string" ||
+          older !== items.at(-1)?.id ||
+          older === before))
+    )
+      throw Error("Could not read recent exports.");
+    return { items, older };
   }, signal);
 }
 
-export async function submitExport(id: string, mode: "new" | "recover" = "new") {
+export async function submitExport(
+  id: string,
+  mode: "new" | "recover" = "new",
+  before?: string,
+) {
   // Omit id on recovery so an older route cannot start a new export either.
   const url = api + (mode === "recover" ? "?recover=" : "?id=") + id;
   let receipt = "";
@@ -75,8 +94,8 @@ export async function submitExport(id: string, mode: "new" | "recover" = "new") 
   }
 
   // Read once, even after a lost reply. Only the owner can choose to retry.
-  const items = await recentExports().catch(() => null);
-  if (!items)
+  const page = await recentExports(undefined, before).catch(() => null);
+  if (!page)
     return {
       items: null,
       notice: receipt
@@ -84,22 +103,21 @@ export async function submitExport(id: string, mode: "new" | "recover" = "new") 
         : "Could not check for a receipt. Reload before starting another export.",
     };
 
-  const saved = items.find((item) => item.id === id);
+  const saved = page.items.find((item) => item.id === id);
   if (!saved)
     return {
       items: null,
-      notice:
-        "No matching request in this session’s last ten exports. Check the original browser before starting another.",
+      notice: `No match for ${id.slice(0, 8)} on this page. Check older exports in the original browser before starting another.`,
     };
   if (saved.run)
     return {
-      items,
+      ...page,
       notice: receipt
         ? receipt + " You can close this tab and return later."
-        : `Found your saved receipt. See ${id.slice(0, 8)} in Recent exports.`,
+        : `Found your saved receipt. See ${id.slice(0, 8)} on this page.`,
     };
   return {
-    items,
+    ...page,
     notice: saved.rejected
       ? "Request rejected. Check the local demo input."
       : problem || "No receipt yet. Use Recover request for this export.",
