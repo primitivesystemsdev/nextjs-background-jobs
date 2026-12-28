@@ -173,12 +173,12 @@ Use [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-
 ```sh
 test ! -e ./receipt-app && test ! -L ./receipt-app &&
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/1adc9c4250c9dd6bfd389babc398201da7b51d2c \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/e2f8c68fbfd1a4bb4d2a44581cd4e85f149a5013 \
   --use-npm --skip-install --disable-git --yes &&
 cd ./receipt-app
 ```
 
-The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). For the [offline CSV check](#offline-csv-check), skip the invoice setup.
+The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). From `receipt-app`, [try the 200-batch sales total](sales/README.md) or run the [offline CSV check](#offline-csv-check). Neither needs the invoice setup.
 
 **Let the caller exit.** The invoice example uses a synthetic owner and runs in separate Node processes without starting a server. If `invoice/check.mjs` is missing, keep any existing queue with its original worker and start in a fresh copy. Older copies can return a previous total when amounts change under the same ID.
 
