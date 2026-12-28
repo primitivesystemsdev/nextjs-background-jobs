@@ -32,6 +32,7 @@ function Result({ id }: { id: string }) {
 }
 
 export default function Page() {
+  const [month, setMonth] = useState("2026-11");
   const [before, setBefore] = useState<string>();
   const [{ items, older }, setPage] = useState<{
     items: Item[] | null;
@@ -61,7 +62,7 @@ export default function Page() {
   }
   async function submit(id: string, mode: "new" | "recover") {
     setBusy(true);
-    const next = await submitExport(id, mode, before);
+    const next = await submitExport(id, mode, before, month);
     setPage(next);
     setNotice(next.notice);
     setBusy(false);
@@ -74,11 +75,24 @@ export default function Page() {
       </header>
       <section className="intro">
         <div>
-          <h1>November sales</h1>
+          <h1>Monthly sales</h1>
           <p>
             Export 200 sample batches in the background. Only this browser
             session can collect the file.
           </p>
+          {!before && (
+            <label className="month">
+              Report month
+              <select
+                value={month}
+                disabled={busy}
+                onChange={(event) => setMonth(event.target.value)}
+              >
+                <option value="2026-11">November 2026</option>
+                <option value="2026-12">December 2026</option>
+              </select>
+            </label>
+          )}
           {before ? (
             <button disabled={busy} onClick={() => browse()}>
               Latest exports
@@ -111,7 +125,7 @@ export default function Page() {
               {[1, 2, 3].map((i) => (
                 <tr key={i}>
                   <td>demo</td>
-                  <td>2026-11</td>
+                  <td>{month}</td>
                   <td>{i}</td>
                   <td>{i * 47 + 14}</td>
                 </tr>
@@ -137,7 +151,7 @@ export default function Page() {
                     : "Confirmation missing"}
               </b>
               <code>
-                {new Date(item.created).toLocaleTimeString()} ·{" "}
+                {item.month} · {new Date(item.created).toLocaleTimeString()} ·{" "}
                 {item.id.slice(0, 8)}
               </code>
             </div>

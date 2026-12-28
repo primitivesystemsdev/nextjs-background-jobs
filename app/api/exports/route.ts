@@ -43,6 +43,15 @@ function database() {
        state TEXT NOT NULL CHECK(state IN ('first','uncertain','rejected'))
      )`,
   );
+  // Rows from the November-only starter had no month column.
+  if (
+    !db
+      .prepare("SELECT 1 FROM pragma_table_info('exports') WHERE name='month'")
+      .get()
+  )
+    db.exec(
+      "ALTER TABLE exports ADD COLUMN month TEXT NOT NULL DEFAULT '2026-11'",
+    );
   return db;
 }
 function client() {
@@ -62,35 +71,62 @@ const owner = (req: NextRequest) => {
     ? hash("sha256", cookie)
     : null;
 };
-const exportRows = `SELECT id,run,created,
+const exportRows = `SELECT id,run,created,month,
   EXISTS(SELECT 1 FROM submissions WHERE id=exports.id AND state='rejected') AS rejected
   FROM exports WHERE owner=?`;
 function owned(db: DatabaseSync, id: string, user: string) {
   return db.prepare(exportRows + " AND id=?").get(user, id) as
-    { run: string | null; rejected: number } | undefined;
+    { run: string | null; rejected: number; month: string } | undefined;
 }
 const rejected = (id: string) =>
   respond(422, { id, error: "Request rejected. Check the local demo input." });
+// Each synthetic report has 4,107 bytes but a different expected digest.
+const reports = new Map([
+  [
+    "2026-11",
+    "a1e1d2a5788c23148cd3930e70b642c2d6afdb9bd4b43159907876879cd99ace",
+  ],
+  [
+    "2026-12",
+    "af83400041b18217f6180f7f7c886cc4188e27b63c2942a714d3cad61097e6a5",
+  ],
+]);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 export async function POST(req: NextRequest) {
   if (!local(req)) return respond(403);
   const user = owner(req);
   if (!user) return respond(401);
-  const recovery = req.nextUrl.searchParams.get("recover");
-  const id = recovery ?? req.nextUrl.searchParams.get("id") ?? "";
-  if (!uuid.test(id)) return respond(400);
+  const params = req.nextUrl.searchParams;
+  // Older pages use ?id= for November. Only ?new= accepts an explicit month.
+  const ids = ["id", "new", "recover"].flatMap((key) => params.getAll(key));
+  const [id] = ids;
+  const month = params.get("month") ?? "2026-11";
+  if (
+    ids.length !== 1 ||
+    !uuid.test(id) ||
+    params.getAll("month").length !== (params.has("new") ? 1 : 0) ||
+    !reports.has(month)
+  )
+    return respond(400);
+  const recovery = params.has("recover");
   const db = database();
   try {
-    // Persist the owner and logical request before contacting the worker. This
-    // single fixed input is part of the key; a real app must also store it.
-    // A tab can outlive this checkout. Recovery must find its original row.
+    // Save the approved month before contacting the worker. Recovery only
+    // reads the original row, even if the picker in this tab has changed.
     const first =
-      recovery === null &&
+      !recovery &&
       db
-        .prepare("INSERT OR IGNORE INTO exports (id,owner,created) VALUES(?,?,?)")
-        .run(id, user, Date.now()).changes;
+        .prepare(
+          "INSERT OR IGNORE INTO exports (id,owner,created,month) VALUES(?,?,?,?)",
+        )
+        .run(id, user, Date.now(), month).changes;
     const row = owned(db, id, user);
     if (!row) return respond(404);
+    if (!recovery && month !== row.month)
+      return respond(409, {
+        id,
+        error: "This request already has a different month.",
+      });
     if (row.run) return respond(200, { id, run: row.run });
     // Only a single, first attempt can settle rejection. An older row or
     // concurrent retry may already have reached the worker and lost its reply.
@@ -101,7 +137,7 @@ export async function POST(req: NextRequest) {
       )
       .run(id, first ? "first" : "uncertain");
     if (!attempt.changes) return rejected(id);
-    const input = { accountId: "demo", month: "2026-11" };
+    const input = { accountId: "demo", month: row.month };
     const key = "report:" + hash("sha256", JSON.stringify([user, id, input]));
     let receipt;
     try {
@@ -213,14 +249,14 @@ export async function GET(req: NextRequest) {
     const files = run.artifacts.filter((f) => f?.id === artifactId);
     if (!files.length) return missing();
     const file = files[0];
-    // This fixed demo has an independently known answer (see verify.mjs).
+    const digest = reports.get(row.month);
     if (
       files.length !== 1 ||
       file.name !== "report.csv" ||
       file.contentType !== "text/csv" ||
       file.size !== 4107 ||
-      file.digest !==
-        "a1e1d2a5788c23148cd3930e70b642c2d6afdb9bd4b43159907876879cd99ace"
+      !digest ||
+      file.digest !== digest
     )
       return respond(502);
     // The local fixture retains its single file until manual cleanup.

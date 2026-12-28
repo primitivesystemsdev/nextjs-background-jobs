@@ -24,7 +24,7 @@ node setup.mjs
 
 Setup replaces this checkout's `node_modules` using `npm ci --ignore-scripts` and runs `npm run check`. It downloads dependencies and the pinned release verifier, verifies the installed SDK and CLI against the signed release, validates [the job](jobs/report.ts), builds Next.js and tests recovery on loopback. No hosted job is submitted. A failed step stops setup.
 
-Look for `Verified SDK and CLI 0.2.0` and a local receipt with `"lostResponseRecovered":true`, `"workerWrites":1` and `"bytes":4107`. Setup starts the tested build and its local worker. Open [127.0.0.1:4470](http://127.0.0.1:4470), choose **Generate CSV**, then **Verify and download**. Refresh to see your saved receipt. Stop with Ctrl+C.
+Look for `Verified SDK and CLI 0.2.0` and a local receipt with `"lostResponseRecovered":true`, `"workerWrites":1` and `"bytes":4107`. Setup starts the tested build and its local worker. Open [127.0.0.1:4470](http://127.0.0.1:4470), pick a **Report month**, then choose **Generate CSV** and **Verify and download**. Refresh to see your saved receipt. Stop with Ctrl+C.
 
 | What you want | Command |
 | --- | --- |
@@ -52,7 +52,9 @@ The local worker goes from queued to success or failure. For other [SDK statuses
 
 ## Break the connection after acceptance
 
-Stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Generate a fresh export. The worker commits the request and drops the connection. Restart with `npm run dev` and reload in the same browser. Choose **Recover request** to retrieve the original run. Generating another export would create a new request.
+For a new test, stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Choose **December 2026** and **Generate CSV**. The worker accepts the request and drops the reply. Restart with `npm run dev` and reload in the same browser. Leave the picker on November. Choose **Recover request** on the `2026-12` row. Download the file and check the month in its 200 rows. Older copies without the picker support November only.
+
+The picker sets the month for the next new export. Recovery uses the saved month even after a restart. Reusing an ID for a different month returns HTTP 409. Both synthetic files are 4,107 bytes, so the route checks the digest for that request’s month.
 
 Use the original checkout, saved data and browser session. Reload tabs left open across an upgrade. **Recover request** checks that this session already owns the request before it contacts the worker. If it cannot find the request here, stop and return to the original copy. A fresh checkout can use the same local address without having your saved requests.
 
@@ -153,10 +155,10 @@ The demo generates rows from an account and month. If a different job needs `{ r
 
 ### Where to change the report
 
-- [The route](app/api/exports/route.ts) records the owner and request ID before submitting. Keep the same input and idempotency key on recovery. Persist the input snapshot, target project and job version when replacing the fixed sample.
+- [The route](app/api/exports/route.ts) records the owner, request ID and approved month before submitting. Keep the same input and idempotency key on recovery. Persist the input snapshot, target project and job version when replacing the fixed sample.
 - [The worker](worker.mjs) schedules queued rows again on startup. The 1.5-second delay makes the pending state visible. A restart can repeat a calculation. A conditional update protects the result. For external effects, enforce uniqueness at their destination.
 - [The page](app/page.tsx) checks status separately from download. The route matches the file ID returned by the job, checks the expected name, type, 4,107 bytes and SHA-256, then verifies the downloaded bytes. Run `node --test reader.test.mjs` to exercise the handler without starting either server. When adapting the [job](jobs/report.ts), update the [manifest](jobs/report.json), preview, route and [test expectations](verify.mjs) together. Use an independent expected result for your input.
-- Restart both processes after updating. The old worker omits the returned ID, so the updated route refuses its downloads. The updated worker reuses the single file ID stored for each successful demo row. Existing rows need no migration. Only the exact expected file can pass. The local fixture has no expiry. The route checks a supplied expiry before and after download. Require an expiry when switching to hosted files.
+- Restart both processes after updating. The old worker omits the returned ID, so the updated route refuses its downloads. The updated worker reuses the single file ID stored for each successful demo row. The app and worker each add a month column to their local SQLite table. Older rows keep November 2026. Keep both processes updated when using December. Only the exact expected file can pass. The local fixture has no expiry. The route checks a supplied expiry before and after download. Require an expiry when switching to hosted files.
 
 Keep ports 4470 and 4471 on loopback. The anonymous cookie lasts one day. Local data stays in `.receipts/` until you remove it. This demo measures local recovery only. Do not expose it to the internet.
 

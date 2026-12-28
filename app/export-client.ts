@@ -3,6 +3,7 @@ export type Item = {
   run: string | null;
   created: number;
   rejected: number;
+  month: string;
 };
 
 export const api = "/api/exports";
@@ -59,9 +60,16 @@ export async function submitExport(
   id: string,
   mode: "new" | "recover" = "new",
   before?: string,
+  month?: string,
 ) {
-  // Omit id on recovery so an older route cannot start a new export either.
-  const url = api + (mode === "recover" ? "?recover=" : "?id=") + id;
+  // The old ?id= route always runs November. Omit id for both a month
+  // selection and a recovery so it cannot silently create the wrong job.
+  const url =
+    mode === "recover"
+      ? api + "?recover=" + id
+      : month === undefined
+        ? api + "?id=" + id
+        : api + "?new=" + id + "&month=" + encodeURIComponent(month);
   let receipt = "";
   let problem = "";
   try {
@@ -108,6 +116,11 @@ export async function submitExport(
     return {
       items: null,
       notice: `No match for ${id.slice(0, 8)} on this page. Check older exports in the original browser before starting another.`,
+    };
+  if (mode === "new" && (saved.month ?? "2026-11") !== (month ?? "2026-11"))
+    return {
+      ...page,
+      notice: "This request has a different month. Check the saved export.",
     };
   if (saved.run)
     return {

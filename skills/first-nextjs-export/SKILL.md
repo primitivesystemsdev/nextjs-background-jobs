@@ -46,7 +46,7 @@ The CSV exercise should report two deliveries, one saved CSV, 4,107 verified byt
 
 ## Map the change to the application
 
-In the Next.js starter, the POST handler in `app/api/exports/route.ts` records intent, `worker.mjs` schedules a queued row, `jobs/report.ts` builds the CSV and `app/page.tsx` checks status separately from download. For another app, identify the corresponding files before proposing edits. The starter uses a synthetic cookie and fixed input. Keep the app's real authentication in place.
+In the Next.js starter, the POST handler in `app/api/exports/route.ts` records intent, `worker.mjs` schedules a queued row, `jobs/report.ts` builds the CSV and `app/page.tsx` checks status separately from download. For another app, identify the corresponding files before proposing edits. The starter uses a synthetic cookie and sample sales. In copies with a month picker, check that a December request still yields December after a restart leaves November selected. Recover the saved row, even if the picker has changed. Keep the app's real authentication in place.
 
 1. Create one stable ID per user action before the first POST. In the authenticated handler, bind that ID to the owner. Store immutable input or snapshot reference, target and job version before dispatch. Enforce uniqueness. A retry with changed input must conflict. Return 202 with an application status URL after durable acceptance.
 2. Extract the computation into a function of bounded input. Keep credentials out of job data. In the worker, publish the result only if the request is still pending. Use a destination-side unique key for external writes. A crash can repeat the computation.

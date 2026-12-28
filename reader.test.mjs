@@ -439,6 +439,89 @@ test("serve only the returned report for the requesting owner", async (t) => {
     }
   });
 
+  await t.test(
+    "a lost December reply stays with December after changing the picker",
+    async (t) => {
+      const key = randomUUID();
+      const saved = "run_" + "d".repeat(32);
+      const sent = [];
+      const worker = globalThis.fetch;
+      const december = csv.replaceAll("2026-11", "2026-12");
+      assert.equal(Buffer.byteLength(december), Buffer.byteLength(csv));
+      let selected = csv;
+      let downloads = 0;
+      t.mock.method(globalThis, "fetch", async (path, options = {}) => {
+        if (!String(path).startsWith("/api/exports")) {
+          const { pathname } = new URL(path);
+          if (pathname === "/v1/runs/" + saved)
+            return Response.json({
+              ...run,
+              id: saved,
+              artifacts: [{ ...report, digest: hash("sha256", selected) }],
+            });
+          if (pathname === "/v1/artifacts/" + report.id + "/download") {
+            downloads++;
+            return new Response(selected);
+          }
+          return worker(path, options);
+        }
+        const method = options.method || "GET";
+        return (method === "POST" ? POST : GET)(
+          request("d", method, origin + path),
+        );
+      });
+      const target = origin + "/api/exports?id=" + key;
+      const send = (month) => submitExport(key, "new", undefined, month);
+      submit = ({ headers, body }) => {
+        sent.push([headers["idempotency-key"], JSON.parse(body).input]);
+        if (sent.length === 1) throw Error("lost reply");
+        return Response.json({ id: saved });
+      };
+      const first = await send("2026-12");
+      assert.equal(first.items[0].run, null);
+      assert.equal(first.items[0].month, "2026-12");
+      assert.deepEqual(sent[0][1], { accountId: "demo", month: "2026-12" });
+      assert.equal((await POST(request("d", "POST", target))).status, 409);
+      assert.equal((await POST(request("e", "POST", target))).status, 404);
+      assert.equal(sent.length, 1);
+
+      const restored = await submitExport(key, "recover", undefined, "2026-11");
+      assert.equal(restored.items[0].run, saved);
+      assert.equal(restored.items[0].month, "2026-12");
+      assert.ok(sent[0][0]);
+      assert.deepEqual(sent, [sent[0], sent[0]]);
+      assert.equal((await POST(request("d", "POST", target))).status, 409);
+      assert.match((await send("2026-11")).notice, /different month/);
+      for (const suffix of [
+        "",
+        "&month=2027-01",
+        "&month=",
+        "&month=2026-12&month=2026-11",
+        "&month=2026-12&id=" + key,
+      ]) {
+        assert.equal(
+          (
+            await POST(
+              request("d", "POST", target.replace("?id=", "?new=") + suffix),
+            )
+          ).status,
+          400,
+        );
+      }
+      assert.equal(sent.length, 2);
+
+      const download = (who) => GET(request(who, "GET", target + "&file=1"));
+      assert.equal((await download("e")).status, 404);
+      assert.equal((await download("d")).status, 502); // November under December's ID
+      assert.equal(downloads, 0);
+      selected = december;
+      const result = await download("d");
+      assert.equal(result.status, 200);
+      assert.equal(await result.text(), december);
+      assert.equal(downloads, 1);
+    },
+  );
+
   await t.test("only a first rejection is final", async () => {
     const base = origin + "/api/exports";
     const target = () => base + "?id=" + randomUUID();
