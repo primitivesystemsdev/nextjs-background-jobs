@@ -1,7 +1,10 @@
 // Run with node --test snapshot.test.mjs before installing anything.
 import assert from "node:assert/strict";
 import { hash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { buildReport } from "./sales/report.ts";
+import { subtotalCents } from "./sales/subtotal.mjs";
 
 function snapshot(total) {
   return Array.from({ length: total }, (_, i) => {
@@ -42,6 +45,25 @@ test("reject a repeated page despite 200 rows and 4,107 bytes", () => {
   assert.equal(matchesSnapshot(pages), true);
   // A stale cursor returns batches 151–175 again in place of 176–200.
   assert.equal(matchesSnapshot([...pages.slice(0, -1), pages.at(-2)]), false);
+});
+
+test("total the full sales snapshot, including batches outside the preview", () => {
+  const input = JSON.parse(
+    readFileSync(new URL("./sales/sample.json", import.meta.url), "utf8"),
+  );
+  assert.equal(input.batches, 200);
+  // Use the same independent rows as the CSV digest test.
+  const amounts = snapshot(200).map(([, , batch, cents]) => {
+    assert.equal(subtotalCents(batch), cents);
+    return cents;
+  });
+  assert.deepEqual(buildReport({ batches: 3 }), { totalCents: 324 });
+  const result = buildReport(input);
+  assert.deepEqual(result, { totalCents: 97059 });
+  assert.equal(result.totalCents, amounts.reduce((a, b) => a + b, 0));
+  for (const batches of [0, 1.5, 201, "200"]) {
+    assert.throws(() => buildReport({ batches }), /batches/);
+  }
 });
 
 function nextStep(page, total, queueAbove) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { subtotalCents } from "../sales/subtotal.mjs";
 import { exportStatus } from "./export-status";
 import { api, recentExports, submitExport, type Item } from "./export-client";
 import { observeExport } from "./observe-export";
@@ -127,7 +128,7 @@ export default function Page() {
                   <td>demo</td>
                   <td>{month}</td>
                   <td>{i}</td>
-                  <td>{i * 47 + 14}</td>
+                  <td>{subtotalCents(i)}</td>
                 </tr>
               ))}
             </tbody>
