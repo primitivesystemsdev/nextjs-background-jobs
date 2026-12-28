@@ -78,6 +78,21 @@ h2 {
   max-width: 40ch;
   line-height: 1.65;
 }
+.month {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.month select {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #8798b1;
+  border-radius: 7px;
+  padding: 8px;
+}
 button {
   font: inherit;
   font-weight: 600;

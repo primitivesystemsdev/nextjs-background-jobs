@@ -88,7 +88,10 @@ async function session() {
 const requestId = randomUUID();
 const path = api + "?id=" + requestId;
 const post = (cookie, site = origin) =>
-  fetch(path, { method: "POST", headers: { cookie, origin: site } });
+  fetch(api + "?new=" + requestId + "&month=2026-12", {
+    method: "POST",
+    headers: { cookie, origin: site },
+  });
 const recover = (cookie, id = requestId) =>
   fetch(api + "?recover=" + id, { method: "POST", headers: { cookie, origin } });
 const get = (cookie, file = false) =>
@@ -109,10 +112,12 @@ try {
   const worker = new DatabaseSync(join(state, "worker.sqlite"));
   const receipts = () => worker.prepare("SELECT * FROM receipts").all();
   assert.equal(receipts().length, 1);
+  assert.equal(receipts()[0].month, "2026-12");
   const run = receipts()[0].run;
   await start();
   const list = await (await fetch(api, { headers: { cookie: alice } })).json();
   assert.ok(Number.isSafeInteger(list.exports[0].created));
+  assert.equal(list.exports[0].month, "2026-12");
   assert.deepEqual(
     list.exports.map(({ id, run }) => ({ id, run })),
     [{ id: requestId, run: null }],
@@ -155,7 +160,7 @@ try {
   assert.equal(bytes.length, 4107);
   assert.equal(
     hash("sha256", bytes),
-    "a1e1d2a5788c23148cd3930e70b642c2d6afdb9bd4b43159907876879cd99ace",
+    "af83400041b18217f6180f7f7c886cc4188e27b63c2942a714d3cad61097e6a5",
   );
   const verifiedMs = Math.round(performance.now() - started);
   worker.prepare("UPDATE receipts SET bytes=?").run(Buffer.alloc(bytes.length));

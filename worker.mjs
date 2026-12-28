@@ -14,11 +14,20 @@ const db = new DatabaseSync(resolve(dir, "worker.sqlite"));
 db.exec(
   "CREATE TABLE IF NOT EXISTS receipts (key TEXT PRIMARY KEY, run TEXT UNIQUE, file TEXT UNIQUE, bytes BLOB, digest TEXT, status TEXT NOT NULL DEFAULT 'queued', writes INTEGER NOT NULL DEFAULT 0)",
 );
+// A queued row saved by the original starter always meant November.
+if (
+  !db
+    .prepare("SELECT 1 FROM pragma_table_info('receipts') WHERE name='month'")
+    .get()
+)
+  db.exec(
+    "ALTER TABLE receipts ADD COLUMN month TEXT NOT NULL DEFAULT '2026-11'",
+  );
 const auth = randomBytes(32).toString("hex");
 const port = Number(process.env.DEMO_WORKER_PORT || 4471);
 const uid = (what) => what + "_" + randomBytes(16).toString("hex");
-const trial = async (file) => {
-  const input = job.input.parse({ accountId: "demo", month: "2026-11" });
+const trial = async (file, month) => {
+  const input = job.input.parse({ accountId: "demo", month });
   let csv = "";
   const output = await job.run(input, {
     attempt: 1,
@@ -41,10 +50,10 @@ const trial = async (file) => {
 // unfinished work, but only one conditional update can promote the result.
 async function finish(run) {
   try {
-    const { file } = db
-      .prepare("SELECT file FROM receipts WHERE run=?")
+    const { file, month } = db
+      .prepare("SELECT file,month FROM receipts WHERE run=?")
       .get(run);
-    const csv = await trial(file);
+    const csv = await trial(file, month);
     db.prepare(
       "UPDATE receipts SET bytes=?, digest=?, status='succeeded', writes=writes+1 WHERE run=? AND status='queued'",
     ).run(csv, hash("sha256", csv), run);
@@ -80,16 +89,21 @@ const http = createServer(async (req, res) => {
       }
       const input = JSON.parse(body).input;
       if (
+        (input?.month !== "2026-11" && input?.month !== "2026-12") ||
         JSON.stringify(input) !==
-        JSON.stringify({ accountId: "demo", month: "2026-11" })
+          JSON.stringify({ accountId: "demo", month: input.month })
       )
         return reply(422, { error: "Synthetic report only" });
       const { changes } = db
-        .prepare("INSERT OR IGNORE INTO receipts(key,run,file) VALUES(?,?,?)")
-        .run(key, uid("run"), uid("art"));
+        .prepare(
+          "INSERT OR IGNORE INTO receipts(key,run,file,month) VALUES(?,?,?,?)",
+        )
+        .run(key, uid("run"), uid("art"), input.month);
       const item = db
-        .prepare("SELECT run,status FROM receipts WHERE key=?")
+        .prepare("SELECT run,status,month FROM receipts WHERE key=?")
         .get(key);
+      if (item.month !== input.month)
+        return reply(409, { error: "Different report month" });
       if (changes) schedule(item.run);
       if (changes && process.env.DEMO_DROP_FIRST === "1") {
         req.socket.destroy();
