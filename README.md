@@ -168,13 +168,14 @@ Recovering a submitted CSV? Reopen the original checkout in the same browser ses
 
 Use Node 24.24+ on the 24.x line. If you already have the starter, skip to the [offline CSV check](#offline-csv-check).
 
-To start from [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app), choose a new directory outside any npm workspace. This fetches the generator and a pinned copy of the starter. It skips installing app dependencies and creating a Git repository.
+Use [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app) outside npm workspaces in a directory where `receipt-app` doesn't exist. This fetches the generator and a pinned copy of the starter with **Report month** and **Older exports**. It skips installing app dependencies and creating a Git repository.
 
 ```sh
+test ! -e ./receipt-app && test ! -L ./receipt-app &&
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/6bc2274bd36ceedadd777f8158f335051cd60021 \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/1adc9c4250c9dd6bfd389babc398201da7b51d2c \
   --use-npm --skip-install --disable-git --yes &&
-cd receipt-app
+cd ./receipt-app
 ```
 
 The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). For the [offline CSV check](#offline-csv-check), skip the invoice setup.
