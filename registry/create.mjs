@@ -80,6 +80,7 @@ for (const name of [
   "jobs/report.json",
   "app/layout.tsx",
   "app/page.tsx",
+  "sales/subtotal.mjs",
   "app/export-client.ts",
   "app/observe-export.ts",
   "app/style.css",

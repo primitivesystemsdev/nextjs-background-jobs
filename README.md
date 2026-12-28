@@ -10,7 +10,7 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 **Before installing app dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try the worker offline](#try-the-worker-offline). Use your own checkout or get a fresh copy with `create-next-app`.
 
-Bringing your own calculation? [Check a JSON report before installing the CSV app](#does-your-report-return-json).
+[Add up all 200 sales batches](sales/README.md) with the same helper the page uses. You can check the input and try a temporary worker before installing Next.js. For a single-file report, [keep a result to compare later](#does-your-report-return-json).
 
 ## Run locally
 
@@ -98,7 +98,7 @@ Expect five PostgreSQL client tests and three Server Action tests. They simulate
 
 The [CSV job](jobs/report.ts) imports the signed SDK and writes a file. Its route expects exactly 4,107 bytes. For a slow calculation over a fixed snapshot, try a standalone TypeScript function instead. Keep live database reads in your app or a networked worker.
 
-Try adding up the same 200 synthetic sales batches. With [gh first-worker v1.12.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/b5b98da405d1f803f28e2ec41d76a1dad092b2e8#install) installed, this runs offline without app dependencies. Installation contacts GitHub. Use Node 24.24+ on 24.x and Bash or Zsh on macOS or Linux. Review the code first. The worker runs it with your permissions.
+To compare the result later, keep one run of the same 200 synthetic sales batches. With [gh first-worker v1.12.2](https://github.com/primitivesystemsdev/gh-first-worker/tree/b5b98da405d1f803f28e2ec41d76a1dad092b2e8#install) installed, this runs offline without app dependencies. Installation contacts GitHub. Use Node 24.24+ on 24.x and Bash or Zsh on macOS or Linux. Review the code first. The worker runs it with your permissions.
 
 ```sh
 (
