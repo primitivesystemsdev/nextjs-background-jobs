@@ -46,3 +46,61 @@ The trial keeps no recoverable request. An app worker can keep the local
 helper. The [standalone example](../README.md#does-your-report-return-json)
 needs one file for its comparison. The [CSV job](../jobs/report.ts) uses
 the SDK and its own worker context.
+
+## Show the saved total in Next.js
+
+**Already saved this request?** Run only `node sales/read-total.mjs`
+from the original starter root. Keep the same files, input and queue.
+
+For a new request, keep the app and worker on one private machine with
+persistent storage. From the starter root, create a new `first-job-sales/`
+directory. Keep it out of Git.
+
+```sh
+npx --workspaces=false --ignore-scripts @primitivesystemsdev/first-worker@0.60.0 --init --from './sales/report.ts#buildReport' --name sales
+```
+
+Review `first-job-sales/job.json`, the code, imports and synthetic input.
+To save one approved request, run once.
+
+```sh
+node first-job-sales/worker.mjs request sales-1 < sales/sample.json
+```
+
+Open a new terminal. Even if you missed the reply, check from the same
+starter root with `node sales/read-total.mjs`. The [reader](read-total.mjs)
+checks the original ID, input bytes and job definition without submitting.
+Stop on a mismatch or unknown outcome. Only if pending, still approved
+and no other worker is active, run the reviewed code with your permissions.
+
+```sh
+node first-job-sales/worker.mjs work-checked sales-1 --timeout-ms 120000 < sales/sample.json
+```
+
+Run `node sales/read-total.mjs` again. Expect `Total: 97059 cents`.
+
+For a local page, add `app/sales-total/page.tsx` in your development copy.
+Anyone who can open this page can see the synthetic total.
+
+```tsx
+import { readTotal, sampleRecord } from "../../sales/read-total.mjs";
+
+export const dynamic = "force-dynamic";
+
+export default async function SalesTotal() {
+  return <main><h1>Saved sales report</h1><p>{await readTotal(sampleRecord)}</p></main>;
+}
+```
+
+Follow [signed setup](../README.md#run-locally) with `node setup.mjs --check`
+if needed. With both ports free, run `npm run dev` from the root. Open
+[the saved total](http://127.0.0.1:4470/sales-total). Refresh to check again.
+
+For your own calculation, use a fresh copy. Substitute your entry after
+`--from`, replace the synthetic sample, and adapt `selectResult` and the
+units it displays. Return only a validated field.
+
+Replace `sampleRecord` before using private data. On every call, check the
+signed-in viewer's access and return `{ key, input }` from the approved
+record or `null` to deny access. Use a globally unique key per owner and
+revision and the exact original bytes. Never take either from the URL.
