@@ -34,6 +34,27 @@ export function salesRecord(id: string, record: Snapshot) {
   };
 }
 
+type SalesSession = { user: { id: string } | null; organizationId?: string | undefined };
+type Scope = { organizationId: string; userId: string; id: string };
+
+// The app checks current membership, report access and (on save) CSRF and approval.
+// Return the actual immutable record or null. A session alone grants no access.
+export function organizationSalesLookup(
+  session: () => Promise<SalesSession>,
+  findApproved: (request: Request, scope: Scope, action: "save" | "read") =>
+    Promise<(Scope & { batches: number }) | null>,
+): Lookup {
+  return async (request, id, action) => {
+    const { user, organizationId } = await session();
+    const userId = user?.id;
+    if (!userId?.trim() || !organizationId?.trim()) return null;
+    const record = await findApproved(request, { organizationId, userId, id }, action);
+    if (!record || record.organizationId !== organizationId ||
+        record.userId !== userId || record.id !== id) return null;
+    return { owner: JSON.stringify([organizationId, userId]), batches: record.batches };
+  };
+}
+
 export function salesRoute(lookup: Lookup) {
   return async function handle(request: Request) {
     const headers = { "Cache-Control": "private, no-store" };

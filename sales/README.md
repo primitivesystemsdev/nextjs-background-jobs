@@ -148,3 +148,45 @@ on the server for the key and exact input bytes. With no other worker
 active, run `node first-job-sales/worker.mjs work-checked "$key"` in a
 separate process with [those bytes on stdin](handlers.test.mjs). GET
 again for the result.
+
+## Keep May separate when a user switches organizations
+
+Try `node --test sales/handlers.test.mjs` in the starter root after
+[generating the worker](#save-a-report-from-your-app). The test uses
+synthetic sessions and a temporary queue. The same buyer opens May in two
+organizations. North returns 97,059 cents while South is pending.
+
+For a new queue in a self-hosted WorkOS AuthKit app, keep
+`sales/handlers.ts` and `first-job-sales/` at the project root, even with
+a `src/app` layout. The handler’s type import resolves to the generated
+`first-job-sales/route.d.mts`. In `src/app/api/sales/route.ts`, use this
+instead of the single-owner example.
+
+```ts
+import { withAuth } from "@workos-inc/authkit-nextjs";
+import { organizationSalesLookup, salesRoute } from "../../../../sales/handlers";
+import { findApproved } from "../../../data/sales";
+
+export const runtime = "nodejs";
+const lookup = organizationSalesLookup(() => withAuth(), findApproved);
+export const POST = salesRoute(lookup);
+export const GET = POST;
+```
+
+Keep this endpoint under your [AuthKit middleware](https://github.com/workos/next-authkit-example/blob/fe32ebf9830735b53426b22d2d4d5cb19d0547ab/src/middleware.ts).
+Supply `findApproved(request, { organizationId, userId, id }, action)` from
+`src/data/sales.ts`. Check current membership and report permission on every lookup.
+For `save`, also enforce your CSRF and approval checks. Return the immutable
+row `{ organizationId, userId, id, batches }` from that scoped query or
+`null` to deny. Let service errors propagate. Never take identity from the URL
+or body. For pickup use `salesRecord(id, record)` with the non-null snapshot
+returned by `lookup` for the authorized request. Keep old queues on their original lookup.
+
+After a lost POST reply, check the original signed-in user and active
+organization before sending `GET /api/sales?id=may`. The URL is the same
+in both organizations. Never submit again to check. A session can stay
+fixed during one request. On a switch, discard old responses and clear
+the view before reading again.
+
+A denied lookup returns 404. If the final lookup authorizes a different
+organization, the handler returns 503 without totals.
