@@ -173,12 +173,14 @@ Use [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-
 ```sh
 test ! -e ./receipt-app && test ! -L ./receipt-app &&
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/e2f8c68fbfd1a4bb4d2a44581cd4e85f149a5013 \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/951e0e41ee693a606b0d9994c36e2a03435ecd55 \
   --use-npm --skip-install --disable-git --yes &&
 cd ./receipt-app
 ```
 
-The generator still suggests `npm run dev`. Save that for after [signed setup](#run-locally). From `receipt-app`, [try the 200-batch sales total](sales/README.md) or run the [offline CSV check](#offline-csv-check). Neither needs the invoice setup.
+Save `npm run dev` for after [signed setup](#run-locally). In `receipt-app`, [verify a CSV offline](#offline-csv-check) with Node alone. For a JSON result, use First Worker to [test a sales route after a lost reply](sales/README.md#save-a-report-from-your-app). Neither check needs Next.js or the invoice setup.
+
+If an older copy lacks `sales/handlers.mts`, try the route in a fresh directory. Keep saved requests with their original worker.
 
 **Let the caller exit.** The invoice example uses a synthetic owner and runs in separate Node processes without starting a server. If `invoice/check.mjs` is missing, keep any existing queue with its original worker and start in a fresh copy. Older copies can return a previous total when amounts change under the same ID.
 
