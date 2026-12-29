@@ -52,6 +52,8 @@ the SDK and its own worker context.
 **Already saved this request?** Run only `node sales/read-total.mjs`
 from the original starter root. Keep the same files, input and queue.
 
+Want your app to save the request? [Use an approved sales snapshot](#save-a-report-from-your-app).
+
 For a new request, keep the app and worker on one private machine with
 persistent storage. From the starter root, create a new `first-job-sales/`
 directory. Keep it out of Git.
@@ -104,3 +106,45 @@ Replace `sampleRecord` before using private data. On every call, check the
 signed-in viewer's access and return `{ key, input }` from the approved
 record or `null` to deny access. Use a globally unique key per owner and
 revision and the exact original bytes. Never take either from the URL.
+
+## Save a report from your app
+
+For a new report on one machine with persistent disk, use the
+[`--init` command above](#show-the-saved-total-in-nextjs) in a fresh
+starter. Stop before the terminal request. Review the generated files and
+run `node --test sales/handlers.test.mjs` from the root. It uses a temporary
+queue. Two owners request May. One gets 97,059 cents and the other stays
+pending, even after a lost reply.
+
+For a self-hosted app, generate the worker in its root with your reviewed
+entry and `--name sales`. Keep `first-job-sales/` on persistent disk in the
+app root, outside the Next bundle. Keep existing queues with their
+original workers.
+Copy [handlers.mts](handlers.mts) as `sales/handlers.ts`. Adapt `Snapshot`,
+`inputFor` and `selectResult` to your calculation. Add this to `app/api/sales/route.ts`.
+
+```ts
+import { salesRoute } from "../../../sales/handlers";
+import { loadSales } from "../../../data/sales";
+
+export const runtime = "nodejs";
+const handle = salesRoute(loadSales);
+export const POST = handle;
+export const GET = handle;
+```
+
+Supply `loadSales(request, id, action)` from your server. Authenticate and
+check access every time, including the second read before returning a
+result. For `"save"`, also check CSRF and explicit approval for this exact
+snapshot. Return `null` to deny access or `{ owner, batches }` from your
+immutable record. Use a stable server owner ID and a new ID for each
+revision. Use 1–64 lowercase letters, digits or hyphens, starting with a
+letter or digit. Keep request deadlines and quotas in your app.
+
+Send an empty `POST /api/sales?id=may`. For 202 or a lost reply, GET the
+same URL with the same session. Stop on 409 or 503 and check the original
+record and queue. If pending and still approved, use `salesRecord(id, record)`
+on the server for the key and exact input bytes. With no other worker
+active, run `node first-job-sales/worker.mjs work-checked "$key"` in a
+separate process with [those bytes on stdin](handlers.test.mjs). GET
+again for the result.
