@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { salesRecord, salesRoute } from "./handlers.mts";
+import { organizationSalesLookup, salesRecord, salesRoute } from "./handlers.mts";
 import { readTotal } from "./read-total.mjs";
 
 test("a lost sales reply and a duplicate ID stay with the approved owner", async t => {
@@ -66,4 +66,58 @@ test("a lost sales reply and a duplicate ID stay with the approved owner", async
   assert.equal(await readTotal(async () => saved), "Total: 97059 cents");
   assert.deepEqual(await call("GET", two), pending);
   assert.deepEqual(run(["pending"]).ids, [salesRecord("may", two).key]);
+
+  await t.test("switching organizations retains May's URL, not its result", async () => {
+    const north = { organizationId: "north", user: { id: "buyer" } };
+    const south = { ...north, organizationId: "south" };
+    const records = [
+      { organizationId: "north", userId: "buyer", id: "may", batches: 200 },
+      { organizationId: "south", userId: "buyer", id: "may", batches: 3 },
+    ];
+    let current = north;
+    let member = true;
+    let switchOnRead = false;
+    const lookup = organizationSalesLookup(async () => current, async (req, scope, action) => {
+      if (!member || (action === "save" && req.headers.get("origin") !== "https://app.example")) return null;
+      if (switchOnRead && action === "read") current = south;
+      return records.find(row => row.organizationId === scope.organizationId &&
+        row.userId === scope.userId && row.id === scope.id) ?? null;
+    });
+    const handle = salesRoute(lookup);
+    const request = (method = "GET") => new Request(url, {
+      method, headers: { origin: "https://app.example" },
+    });
+    async function check(req = request()) {
+      const res = await handle(req);
+      assert.equal(res.headers.get("cache-control"), "private, no-store");
+      assert.match(res.headers.get("content-type"), /^application\/json/);
+      return [res.status, await res.json()];
+    }
+    const denied = [404, { status: "not_found" }];
+    assert.deepEqual(await check(new Request(url, { method: "POST" })), denied);
+    assert.deepEqual(await check(request("POST")), pending);
+    const snapshot = await lookup(request(), "may", "read");
+    assert.ok(snapshot);
+    const job = salesRecord("may", snapshot);
+    run(["work-checked", job.key], job.input);
+    assert.deepEqual(await check(), done);
+
+    switchOnRead = true;
+    assert.deepEqual(await check(), [503, { status: "unknown" }]);
+    switchOnRead = false;
+    assert.deepEqual(await check(request("POST")), pending);
+    assert.deepEqual(await check(new Request(url + "&owner=north")), pending);
+    member = false;
+    assert.deepEqual(await check(), denied);
+    assert.deepEqual(await check(request("POST")), denied);
+    member = true;
+    current = { organizationId: "north", user: { id: "other" } };
+    assert.deepEqual(await check(), denied);
+    current = { user: north.user };
+    assert.deepEqual(await check(), denied);
+    current = { user: null };
+    assert.deepEqual(await check(), denied);
+    current = north;
+    assert.deepEqual(await check(), done);
+  });
 });
