@@ -4,6 +4,8 @@ Check for an existing request before setup. For this CSV starter, use the origin
 
 For an existing Next.js app, [choose the report path](README.md#choose-a-worker-for-an-existing-app) before installing anything. For live PostgreSQL orders, confirm the original ID and month. If a Server Action approval might have gone through, use only `check(id)`. For a new trial, keep the offline ZIP outside the app and unset `NEXT_REPORT_TEST_SOCKET` before either test.
 
+For the [self-hosted sales route](sales/README.md#save-a-report-from-your-app), GET the original URL as the same user in the same organization. Never repeat POST to check. For an approved trial in a fresh starter, stop after `--init`, review the source and generated files, then run `node --test sales/handlers.test.mjs`. Look for the organization-switch subtest.
+
 Use Node 24.24+ on the 24.x line. For npm 12 or a project that excludes URL packages, follow the [separate registry setup](registry/README.md) outside any workspace. It omits CLI validation. Keep the signed root lockfile intact.
 
 For a new invoice API on persistent local disk, [try the generated route](invoice/next/README.md). Keep the app and worker on one machine and use the owner from the server session for every POST and GET. Keep the generated folder out of Git. This example uses synthetic amounts.

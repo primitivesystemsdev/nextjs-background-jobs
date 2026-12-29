@@ -18,6 +18,7 @@ Pick the first row that fits.
 | --- | --- | --- |
 | The existing stack can finish the work | Keep it. Fix the query, stream the response or use its queue. Next.js [after](https://nextjs.org/docs/app/api-reference/functions/after) suits small tasks within the route's duration limit. | Use the app's own status lookup. |
 | Live PostgreSQL orders | A separate worker reads the orders. | Call `await orderReport(id, month).confirm()` with the original ID and month. |
+| Approved snapshot on one self-hosted machine with persistent disk | Use the [sales route in the full starter](https://github.com/primitivesystemsdev/nextjs-background-jobs/blob/4ab0626ad8b45073d79cb490650010f1236108f4/sales/README.md#save-a-report-from-your-app). | GET the original URL as the same user in the same organization. Discard stale responses after a switch. |
 | Deterministic calculation over a fixed snapshot | A Server Action submits a pure TypeScript function. | If approval may have gone through, call only `check(id)`. |
 | Private CSV starter | Run it separately, outside the app and npm workspaces. | Reopen the original checkout and browser session. Read **Recent exports**. Do not choose **Generate CSV**. |
 
@@ -25,7 +26,7 @@ These names belong to the examples. In another app, find its own routes, functio
 
 ## Rehearse offline
 
-For PostgreSQL or a fixed snapshot, use the README's [offline preview](https://github.com/primitivesystemsdev/nextjs-background-jobs#choose-a-worker-for-an-existing-app). Download [`next-offline-c1dea2ef.zip`](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef) and compare its SHA-256 with the release. Extract it into a new empty folder outside the app, keeping `node_modules/` there. Review `next-offline/START.md` and the tests. From `next-offline/`, run this in Bash or Zsh on macOS or Linux with Node 24.24+ on 24.x.
+For PostgreSQL or a Server Action, use the README's [offline preview](https://github.com/primitivesystemsdev/nextjs-background-jobs#choose-a-worker-for-an-existing-app). Download [`next-offline-c1dea2ef.zip`](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef) and compare its SHA-256 with the release. Extract it into a new empty folder outside the app, keeping `node_modules/` there. Review `next-offline/START.md` and the tests. From `next-offline/`, run this in Bash or Zsh on macOS or Linux with Node 24.24+ on 24.x.
 
 ```sh
 unset NEXT_REPORT_TEST_SOCKET &&
@@ -42,7 +43,8 @@ The CSV exercise should report two deliveries, one saved CSV, 4,107 verified byt
 ## Connect the app after the rehearsal
 
 - For live rows, [connect the App Router route](https://github.com/primitivesystemsdev/examples/blob/990f2b3036ea5768828966604df28818ee38587a/examples/next-postgres/README.md#add-one-app-router-route). The app and worker must reach the same PostgreSQL primary.
-- For small, fixed inputs without secrets or network calls, [prepare a Server Action review](https://github.com/primitivesystemsdev/examples/blob/990f2b3036ea5768828966604df28818ee38587a/examples/next-hosted-report/README.md#prepare-your-report-once). Skip setup if a request may already exist. Never infer approval from a rehearsal.
+- For the sales route, check current access on every lookup. Require CSRF protection and approval of the exact snapshot on save. For organization switching, verify that `sales/handlers.mts` exports `organizationSalesLookup`.
+- For hosted execution of small, fixed inputs without secrets or network calls, [prepare a Server Action review](https://github.com/primitivesystemsdev/examples/blob/990f2b3036ea5768828966604df28818ee38587a/examples/next-hosted-report/README.md#prepare-your-report-once). Skip setup if a request may already exist. Never infer approval from a rehearsal.
 
 ## Map the change to the application
 

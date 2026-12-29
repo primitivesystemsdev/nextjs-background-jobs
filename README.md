@@ -6,7 +6,7 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 **Missing a CSV receipt?** Reopen the original checkout in the same browser session. Read [Recent exports](#did-the-request-or-the-worker-time-out) first. **Generate CSV** starts a new request.
 
-**Already have a Next.js app?** [Try a PostgreSQL worker or a fixed-input report offline](#choose-a-worker-for-an-existing-app) without installing this starter.
+**Already have a Next.js app?** [Choose a PostgreSQL worker, a self-hosted sales route or a Server Action](#choose-a-worker-for-an-existing-app) before installing app dependencies.
 
 **Before installing app dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try the worker offline](#try-the-worker-offline). Use your own checkout or get a fresh copy with `create-next-app`.
 
@@ -80,9 +80,10 @@ If you already sent a request, skip setup. Return to the original app, account a
 | What the report needs | Where it runs | After a lost reply |
 | --- | --- | --- |
 | Live orders from PostgreSQL | A separate worker reads the orders | Use `await orderReport(id, month).confirm()` with the original month. |
-| All input fixed before the calculation starts | A Server Action submits a pure TypeScript calculation | If approval may have gone through, call only `check(id)`. |
+| An approved snapshot on one machine with persistent disk | The [sales route](sales/README.md#save-a-report-from-your-app) and a separate local worker | GET the original URL as the same user in the [same organization](sales/README.md#keep-may-separate-when-a-user-switches-organizations). |
+| A fixed input for hosted execution | A Server Action submits a pure TypeScript calculation | If approval may have gone through, call only `check(id)`. |
 
-To try both examples offline, [download `next-offline-c1dea2ef.zip`](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef). Compare its SHA-256 with the release before extracting it into a new empty folder outside your app. Keep the bundled `node_modules/` there. Review `next-offline/START.md` and the tests.
+For the sales route, use the [full starter](#try-the-worker-offline). For the PostgreSQL and Server Action checks, [download `next-offline-c1dea2ef.zip`](https://github.com/primitivesystemsdev/examples/releases/tag/next-offline-c1dea2ef). Compare its SHA-256 with the release before extracting it into a new empty folder outside your app. Keep the bundled `node_modules/` there. Review `next-offline/START.md` and the tests.
 
 From `next-offline/` on macOS or Linux, use Bash or Zsh and Node 24.24+ on 24.x. Unset the optional test socket even if it looks empty.
 
@@ -173,14 +174,14 @@ Use [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-
 ```sh
 test ! -e ./receipt-app && test ! -L ./receipt-app &&
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/951e0e41ee693a606b0d9994c36e2a03435ecd55 \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/4ab0626ad8b45073d79cb490650010f1236108f4 \
   --use-npm --skip-install --disable-git --yes &&
 cd ./receipt-app
 ```
 
 Save `npm run dev` for after [signed setup](#run-locally). In `receipt-app`, [verify a CSV offline](#offline-csv-check) with Node alone. For a JSON result, use First Worker to [test a sales route after a lost reply](sales/README.md#save-a-report-from-your-app). Neither check needs Next.js or the invoice setup.
 
-If an older copy lacks `sales/handlers.mts`, try the route in a fresh directory. Keep saved requests with their original worker.
+The registry setup omits the sales route. For the [organization switch](sales/README.md#keep-may-separate-when-a-user-switches-organizations), check that `sales/handlers.mts` exports `organizationSalesLookup`. Older copies can pass the single-owner test without it. Use a fresh starter for the test and keep saved requests with their original worker.
 
 **Let the caller exit.** The invoice example uses a synthetic owner and runs in separate Node processes without starting a server. If `invoice/check.mjs` is missing, keep any existing queue with its original worker and start in a fresh copy. Older copies can return a previous total when amounts change under the same ID.
 
