@@ -207,9 +207,11 @@ The thread shares the app's lifetime. A production deployment needs a way to pic
 
 ## Coding agents
 
-For an app with no worker yet, [First Next.js export](skills/first-nextjs-export/SKILL.md) maps a slow route to a stored request, worker and private download. The skill contains only Markdown. It does not install or run the demo.
+Already have a pure TypeScript function and no queue? Use the [TypeScript guide](https://github.com/primitivesystemsdev/examples/blob/3e40e585a299be2a6765c1b163f53e5ea1a826da/skills/first-typescript-worker/SKILL.md) to time it on synthetic input and decide whether it needs a worker. Saving a job requires a private, persistent disk shared with the app.
 
-A fresh copy has only the workload checklist in `.agents/skills/`. To add the implementation skill to this project, review it first. Run these commands offline from the starter root with GitHub CLI 2.94.0. An unzipped copy works too.
+For a private CSV download, [First Next.js export](skills/first-nextjs-export/SKILL.md) maps a slow route to a saved request and a worker. Installing this guide adds Markdown only.
+
+The starter includes only the workload checklist in `.agents/skills/`. To add the Next.js guide, review it first. Run these commands offline from the starter root with GitHub CLI 2.94.0. An unzipped copy works too.
 
 ```sh
 test ! -e .agents/skills/first-nextjs-export &&
