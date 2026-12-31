@@ -6,9 +6,11 @@ type Check =
 
 export async function confirmInvoice(invoice: Invoice, send = fetch): Promise<Check> {
   const expected = "/invoices/" + invoice.id;
-  try {
+  const controller = new AbortController();
+  async function read(): Promise<Check> {
     const response = await send("/invoices/requests/confirm", {
       method: "POST",
+      signal: controller.signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(invoice),
       credentials: "same-origin",
@@ -21,8 +23,23 @@ export async function confirmInvoice(invoice: Invoice, send = fetch): Promise<Ch
         (data.status === "pending" || data.status === "succeeded")) {
       return { status: data.status, statusUrl: expected };
     }
+    return { status: "unknown" };
+  }
+
+  // Bound both headers and JSON, even if a custom fetch ignores cancellation.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<Check>(resolve => {
+    timer = setTimeout(() => {
+      resolve({ status: "unknown" });
+      controller.abort();
+    }, 10_000);
+  });
+  try {
+    return await Promise.race([read(), deadline]);
   } catch {
     // A lost or unreadable reply does not mean the original request failed.
+    return { status: "unknown" };
+  } finally {
+    clearTimeout(timer);
   }
-  return { status: "unknown" };
 }
