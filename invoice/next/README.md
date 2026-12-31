@@ -59,7 +59,7 @@ export async function checkNovember() {
 }
 ```
 
-The helper makes one same-origin POST to `/invoices/requests/confirm`. It never submits work or fetches a total. The URL alone does not identify a user. Keep the original body and any returned URL scoped to the signed-in account.
+The helper makes one same-origin POST to `/invoices/requests/confirm`. It waits up to ten seconds for the whole reply, including the JSON body. A timeout returns `unknown`. It never retries, submits work or fetches a total. The URL alone does not identify a user. Keep the original body and any returned URL scoped to the signed-in account.
 
 - **pending or succeeded** means the server confirmed a match with HTTP 200. GET the returned URL as the same user. On account changes, stop polling and discard pending replies and results.
 - **conflict** means HTTP 409. The amounts, order or job definition differ. Stop. Don’t poll or retry.

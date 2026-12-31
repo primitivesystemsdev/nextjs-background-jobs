@@ -5,6 +5,8 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { confirmInvoice } from "./confirm.mts";
 
 test("confirm a lost reply in the original session before reading the result", t => {
   const root = mkdtempSync(join(tmpdir(), "next-invoice-"));
@@ -112,3 +114,28 @@ test("confirm a lost reply in the original session before reading the result", t
   assert.deepEqual(post("bob", b), saved);
   assert.equal(work().status, "idle");
 });
+
+for (const phase of ["headers", "body"]) {
+  test(`a stalled confirmation (${phase}) stops without submitting or polling`, async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const calls = [];
+    const late = Promise.withResolvers();
+    let signal;
+    const checking = confirmInvoice({ id: "november", cents: [7] }, async (path, init) => {
+      calls.push([init.method, path]);
+      signal = init.signal;
+      if (phase === "headers") await late.promise;
+      return { status: 200, json: () => late.promise };
+    });
+    await setImmediate(); // Let the body read start when headers arrived.
+    t.mock.timers.tick(9_999);
+    assert.equal(await Promise.race([checking, setImmediate("waiting")]), "waiting");
+    t.mock.timers.tick(1);
+    const result = await Promise.race([checking, setImmediate("still waiting")]);
+    late.resolve({ status: "succeeded", statusUrl: "/invoices/november" });
+    assert.deepEqual(result, { status: "unknown" });
+    assert.equal(signal.aborted, true);
+    assert.deepEqual(await checking, result);
+    assert.deepEqual(calls, [["POST", "/invoices/requests/confirm"]]);
+  });
+}
