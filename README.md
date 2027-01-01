@@ -79,7 +79,7 @@ If you already sent a request, skip setup. Return to the original app, account a
 
 | What the report needs | Where it runs | After a lost reply |
 | --- | --- | --- |
-| Live orders from PostgreSQL | A separate worker reads the orders | Use `await orderReport(id, month).confirm()` with the original month. |
+| [Live orders from PostgreSQL](#watch-a-saved-order-report) | A separate worker reads the orders | Use `await orderReport(id, month).confirm()` with the original month. |
 | An approved snapshot on one machine with persistent disk | The [sales route](sales/README.md#save-a-report-from-your-app) and a separate local worker | GET the original URL as the same user in the [same organization](sales/README.md#keep-may-separate-when-a-user-switches-organizations). |
 | A fixed input for hosted execution | A Server Action submits a pure TypeScript calculation | If approval may have gone through, call only `check(id)`. |
 
@@ -94,6 +94,21 @@ node --test examples/next-hosted-report/report.test.mjs
 ```
 
 Expect five PostgreSQL client tests and three Server Action tests. They simulate the database and hosted service. No install, server or account is needed. Follow the matching guide in `START.md` to connect your app.
+
+### Watch a saved order report
+
+Adding your first worker to a Next.js app with Postgres? If a monthly report outlasts the request, let a separate worker read the orders. The signed-in page can watch for a server-sent event and confirm the saved ID and month again before showing any amounts.
+
+Try losing the reply offline. Download [`next-report-watch.zip`](https://github.com/primitivesystemsdev/examples/releases/tag/next-report-watch-ca1f8a02), compare its SHA-256 with the release and extract it into a new empty folder outside your app. From `next-report-watch/`, review `START.md` and the script, then run with Node 24.24+ on 24.x.
+
+```sh
+node examples/next-postgres/watch/try-report.mjs
+node examples/next-postgres/watch/try-report.mjs --switch-account
+```
+
+Both runs should print `Sent 1 POST to /reports`. The original account sees five orders and two discrepancies. Switch accounts just before confirmation and the report is `missing`.
+
+The demo uses sample orders and an in-memory row. It needs no install, browser or database. For a real worker, follow the database and route links in `START.md` in a separate checkout with a disposable database.
 
 ### Does your report return JSON?
 
