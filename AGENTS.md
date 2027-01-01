@@ -1,6 +1,6 @@
 # Working on private exports
 
-Check for an existing request before setup. For this CSV starter, use the original checkout and browser session. Read **Recent exports** first. Never generate a new CSV to recover a reply.
+Check for an existing request before setup. For this CSV starter, use the original checkout and browser session. Reopen the saved `/?request=…` link or read **Recent exports** first. Never generate a new CSV to recover a reply.
 
 For an existing Next.js app, [choose the report path](README.md#choose-a-worker-for-an-existing-app) before installing anything. For live PostgreSQL orders, confirm the original ID and month. If a Server Action approval might have gone through, use only `check(id)`. For a new trial, keep the offline ZIP outside the app and unset `NEXT_REPORT_TEST_SOCKET` before either test.
 

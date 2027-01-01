@@ -163,6 +163,17 @@ test("pause while hidden and ignore late replies", async (t) => {
   assert.deepEqual(view.labels, ["Queued…"]);
 });
 
+test("an exact lookup never substitutes a page of other exports", async (t) => {
+  const request = randomUUID();
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, { method = "GET" }) => {
+    calls.push([method, url]);
+    return Response.json({ exports: [{ id: randomUUID(), run: "other" }] });
+  });
+  await assert.rejects(recentExports(undefined, { request }), /Could not read/);
+  assert.deepEqual(calls, [["GET", "/api/exports?id=" + request + "&receipt=1"]]);
+});
+
 test("a missing demo session stops before reading a fresh list", async (t) => {
   const calls = [];
   t.mock.method(globalThis, "fetch", async (url, { method = "GET" }) => {
@@ -422,6 +433,20 @@ test("serve only the returned report for the requesting owner", async (t) => {
         assert.equal(denied.status, 404);
         assert.equal(denied.headers.get("set-cookie"), null);
       }
+      // Reopen the exact link with no cursor, even before a run ID exists.
+      const link = "/api/exports?id=" + id + "&receipt=1";
+      const selected = { request: id };
+      const beforeOpen = requests.length;
+      const opened = await recentExports(undefined, selected);
+      assert.deepEqual(calls.at(-1), ["GET", link]);
+      assert.deepEqual(opened.items.map((row) => [row.id, row.run]), [[id, null]]);
+      for (const who of ["a", "x"]) {
+        const denied = await GET(request(who, "GET", origin + link));
+        assert.equal(denied.status, 404);
+        assert.equal(denied.headers.get("set-cookie"), null);
+      }
+      assert.equal(requests.length, beforeOpen);
+
       const previous = await recentExports(undefined, older);
       assert.deepEqual(previous.items.map((row) => row.id), [id]);
       assert.equal(previous.older, undefined);
@@ -432,6 +457,10 @@ test("serve only the returned report for the requesting owner", async (t) => {
         ["GET", path],
       ]);
       assert.equal(recovered.items[0].run, saved);
+      const afterRecovery = requests.length;
+      const reopened = await recentExports(undefined, selected);
+      assert.equal(reopened.items[0].run, saved);
+      assert.equal(requests.length, afterRecovery);
       assert.ok(sent[0]);
       assert.deepEqual(sent, [sent[0], sent[0]]);
     } finally {
@@ -471,7 +500,8 @@ test("serve only the returned report for the requesting owner", async (t) => {
         );
       });
       const target = origin + "/api/exports?id=" + key;
-      const send = (month) => submitExport(key, "new", undefined, month);
+      const link = { request: key };
+      const send = (month) => submitExport(key, "new", link, month);
       submit = ({ headers, body }) => {
         sent.push([headers["idempotency-key"], JSON.parse(body).input]);
         if (sent.length === 1) throw Error("lost reply");
@@ -485,7 +515,7 @@ test("serve only the returned report for the requesting owner", async (t) => {
       assert.equal((await POST(request("e", "POST", target))).status, 404);
       assert.equal(sent.length, 1);
 
-      const restored = await submitExport(key, "recover", undefined, "2026-11");
+      const restored = await submitExport(key, "recover", link, "2026-11");
       assert.equal(restored.items[0].run, saved);
       assert.equal(restored.items[0].month, "2026-12");
       assert.ok(sent[0][0]);

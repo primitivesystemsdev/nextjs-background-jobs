@@ -6,6 +6,8 @@ import { exportStatus } from "./export-status";
 import { api, recentExports, submitExport, type Item } from "./export-client";
 import { observeExport } from "./observe-export";
 
+const requestLink = (id: string) => "/?request=" + encodeURIComponent(id);
+
 function Result({ id }: { id: string }) {
   const [state, setState] = useState<ReturnType<typeof exportStatus> | null>(
     null,
@@ -34,7 +36,9 @@ function Result({ id }: { id: string }) {
 
 export default function Page() {
   const [month, setMonth] = useState("2026-11");
-  const [before, setBefore] = useState<string>();
+  const [view, setView] = useState<{ before?: string }>({});
+  const { before } = view;
+  const [selected, setSelected] = useState<string | null>(null);
   const [{ items, older }, setPage] = useState<{
     items: Item[] | null;
     older?: string;
@@ -43,7 +47,9 @@ export default function Page() {
   const [notice, setNotice] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    recentExports(controller.signal, before)
+    const request = new URLSearchParams(location.search).get("request");
+    setSelected(request);
+    recentExports(controller.signal, request === null ? view.before : { request })
       .then((page) => {
         if (!controller.signal.aborted) setPage(page);
       })
@@ -54,20 +60,40 @@ export default function Page() {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [before]);
+  }, [view]);
   function browse(cursor?: string) {
     setBusy(true);
     setNotice("");
     setPage({ items: null });
-    setBefore(cursor);
+    setView({ before: cursor });
   }
+  // Back can restore an old Recover button after the request has succeeded.
+  // Recheck the same page without interrupting a submission or repeating it.
+  useEffect(() => {
+    if (busy) return;
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) browse(before);
+    }
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [before, busy]);
   async function submit(id: string, mode: "new" | "recover") {
+    // Keep the exact lookup in browser history even if the reply never arrives.
+    window.history.replaceState(null, "", requestLink(id));
+    setSelected(id);
     setBusy(true);
-    const next = await submitExport(id, mode, before, month);
+    setNotice("Waiting for the receipt…");
+    setPage({ items: null });
+    const next = await submitExport(id, mode, { request: id }, month);
     setPage(next);
     setNotice(next.notice);
     setBusy(false);
   }
+  const preview = !items
+    ? undefined
+    : selected === null
+      ? month
+      : items[0]?.month;
   return (
     <main>
       <header>
@@ -81,7 +107,7 @@ export default function Page() {
             Export 200 sample batches in the background. Only this browser
             session can collect the file.
           </p>
-          {!before && (
+          {items && !before && selected === null && (
             <label className="month">
               Report month
               <select
@@ -94,7 +120,9 @@ export default function Page() {
               </select>
             </label>
           )}
-          {before ? (
+          {selected !== null ? (
+            <a href="/">Latest exports</a>
+          ) : before ? (
             <button disabled={busy} onClick={() => browse()}>
               Latest exports
             </button>
@@ -109,7 +137,7 @@ export default function Page() {
             </button>
           )}
         </div>
-        <figure>
+        <figure hidden={!preview}>
           <figcaption>
             report.csv <span>First 3 rows</span>
           </figcaption>
@@ -126,7 +154,7 @@ export default function Page() {
               {[1, 2, 3].map((i) => (
                 <tr key={i}>
                   <td>demo</td>
-                  <td>{month}</td>
+                  <td>{preview}</td>
                   <td>{i}</td>
                   <td>{subtotalCents(i)}</td>
                 </tr>
@@ -137,7 +165,18 @@ export default function Page() {
       </section>
       <p role="status">{notice}</p>
       <section>
-        <h2>{before ? "Earlier exports" : "Recent exports"}</h2>
+        <h2>
+          {selected !== null
+            ? "Export request"
+            : before
+              ? "Earlier exports"
+              : items
+                ? "Recent exports"
+                : "Exports"}
+        </h2>
+        {selected !== null && !items && !busy && (
+          <a href={requestLink(selected)}>Check this request again</a>
+        )}
         {items?.length === 0 && (
           <p className="empty">No exports on this page.</p>
         )}
@@ -153,7 +192,11 @@ export default function Page() {
               </b>
               <code>
                 {item.month} · {new Date(item.created).toLocaleTimeString()} ·{" "}
-                {item.id.slice(0, 8)}
+                {selected === null ? (
+                  <a href={requestLink(item.id)}>Open {item.id.slice(0, 8)}</a>
+                ) : (
+                  item.id.slice(0, 8)
+                )}
               </code>
             </div>
             {item.run ? (

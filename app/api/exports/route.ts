@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { hash, randomBytes } from "node:crypto";
 import { Jobs, JobsError } from "@primitivesystems/sdk";
+import type { Item } from "../../export-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,8 +76,7 @@ const exportRows = `SELECT id,run,created,month,
   EXISTS(SELECT 1 FROM submissions WHERE id=exports.id AND state='rejected') AS rejected
   FROM exports WHERE owner=?`;
 function owned(db: DatabaseSync, id: string, user: string) {
-  return db.prepare(exportRows + " AND id=?").get(user, id) as
-    { run: string | null; rejected: number; month: string } | undefined;
+  return db.prepare(exportRows + " AND id=?").get(user, id) as Item | undefined;
 }
 const rejected = (id: string) =>
   respond(422, { id, error: "Request rejected. Check the local demo input." });
@@ -185,8 +185,18 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   if (!local(req)) return respond(403);
   const user = owner(req);
-  const id = req.nextUrl.searchParams.get("id");
-  const before = req.nextUrl.searchParams.get("before");
+  const params = req.nextUrl.searchParams;
+  const id = params.get("id");
+  const before = params.get("before");
+  const receipt = params.has("receipt");
+  if (
+    receipt &&
+    (params.getAll("id").length !== 1 ||
+      params.getAll("receipt").length !== 1 ||
+      params.get("receipt") !== "1" ||
+      params.has("file"))
+  )
+    return respond(404);
   if (before !== null && (!user || id !== null || !uuid.test(before)))
     return respond(404);
   if (!user) {
@@ -225,6 +235,8 @@ export async function GET(req: NextRequest) {
     if (!uuid.test(id)) return respond(404);
     const row = owned(db, id, user);
     if (!row) return respond(404);
+    // A saved request can outlive the tab, the worker and its place in the list.
+    if (receipt) return respond(200, { exports: [row] });
     if (!row.run) {
       if (row.rejected) return rejected(id);
       return respond(409, { error: "Recover the original request." });
