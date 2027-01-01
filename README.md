@@ -190,12 +190,14 @@ Recovering a submitted CSV? Reopen the original checkout in the same browser ses
 
 Use Node 24.24+ on the 24.x line. If you already have the starter, skip to the [offline CSV check](#offline-csv-check).
 
-Use [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app) outside npm workspaces in a directory where `receipt-app` doesn't exist. This fetches the generator and a pinned copy of the starter with **Report month** and **Older exports**. It skips installing app dependencies and creating a Git repository.
+Use [create-next-app](https://nextjs.org/docs/app/api-reference/cli/create-next-app) outside npm workspaces in a directory where `receipt-app` doesn't exist. This fetches the generator and a pinned copy of the starter without installing app dependencies or creating a Git repository.
+
+Once the app is running, save the `/?request=…` link when you choose **Generate CSV**. [Reopen it](#did-the-request-or-the-worker-time-out) even if ten newer exports have arrived.
 
 ```sh
 test ! -e ./receipt-app && test ! -L ./receipt-app &&
 npx --yes --ignore-scripts create-next-app@16.5.3 receipt-app \
-  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/4ab0626ad8b45073d79cb490650010f1236108f4 \
+  --example https://github.com/primitivesystemsdev/nextjs-background-jobs/tree/674159f5e684f1f6e3ff0c368f1cbd6646ac0f83 \
   --use-npm --skip-install --disable-git --yes &&
 cd ./receipt-app
 ```
