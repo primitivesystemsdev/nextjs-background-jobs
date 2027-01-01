@@ -31,25 +31,37 @@ async function readReply<T>(
   }
 }
 
+// A list cursor or a single request, even if its run is still unknown.
+type Selection = string | { request: string };
+
 export function recentExports(
   signal?: AbortSignal,
-  before?: string,
+  target?: Selection,
 ): Promise<{ items: Item[]; older?: string }> {
-  const url = before ? api + "?before=" + encodeURIComponent(before) : api;
+  const url =
+    typeof target === "object"
+      ? api + "?id=" + encodeURIComponent(target.request) + "&receipt=1"
+      : target
+        ? api + "?before=" + encodeURIComponent(target)
+        : api;
   return readReply(async (readSignal) => {
     const response = await fetch(url, { cache: "no-store", signal: readSignal });
-    if (before && response.status === 404)
+    if (target && response.status === 404)
       throw Error(
-        "Reopen the original checkout in the original browser session.",
+        "No matching request here. Reopen the original checkout in the original browser session.",
       );
     if (!response.ok) throw Error("Open the demo on http://127.0.0.1:4470.");
     const { exports: items, older } = await response.json();
     if (
       !Array.isArray(items) ||
+      (typeof target === "object" &&
+        (items.length !== 1 ||
+          items[0]?.id !== target.request ||
+          older !== undefined)) ||
       (older !== undefined &&
         (typeof older !== "string" ||
           older !== items.at(-1)?.id ||
-          older === before))
+          older === target))
     )
       throw Error("Could not read recent exports.");
     return { items, older };
@@ -59,7 +71,7 @@ export function recentExports(
 export async function submitExport(
   id: string,
   mode: "new" | "recover" = "new",
-  before?: string,
+  target?: Selection,
   month?: string,
 ) {
   // The old ?id= route always runs November. Omit id for both a month
@@ -102,13 +114,13 @@ export async function submitExport(
   }
 
   // Read once, even after a lost reply. Only the owner can choose to retry.
-  const page = await recentExports(undefined, before).catch(() => null);
+  const page = await recentExports(undefined, target).catch(() => null);
   if (!page)
     return {
       items: null,
       notice: receipt
         ? receipt + " Reload to see your exports."
-        : "Could not check for a receipt. Reload before starting another export.",
+        : "Could not confirm a receipt. Reload before starting another export.",
     };
 
   const saved = page.items.find((item) => item.id === id);

@@ -4,7 +4,7 @@ A customer starts a sales export and closes the tab. The server restarts. When t
 
 This App Router starter uses the [Primitive TypeScript SDK](https://github.com/primitivesystemsdev/typescript-sdk), a loopback worker and two SQLite databases. The worker accepts the request before it generates the file. No signup, cloud key or payment is required.
 
-**Missing a CSV receipt?** Reopen the original checkout in the same browser session. Read [Recent exports](#did-the-request-or-the-worker-time-out) first. **Generate CSV** starts a new request.
+**Missing a CSV receipt?** Reopen your `/?request=…` link in the same checkout and browser session. If you lost the link, read [Recent exports](#did-the-request-or-the-worker-time-out). **Generate CSV** starts a new request.
 
 **Already have a Next.js app?** [Compare `after()`, a PostgreSQL worker, a self-hosted sales route and a Server Action](#choose-a-worker-for-an-existing-app) before installing app dependencies.
 
@@ -42,9 +42,11 @@ After verification, run `./node_modules/.bin/primitivectl validate --help --json
 
 ### Did the request or the worker time out?
 
-**Generate CSV** shows how long the browser waited for the receipt, including reading the response. HTTP 202 means the app saved the run ID. HTTP 200 on replay means it already had the ID. Neither measures how long the worker ran. Watch **Recent exports** for the separate result.
+**Generate CSV** shows how long the browser waited for the receipt, including reading the response. HTTP 202 means the app saved the run ID. HTTP 200 on replay means it already had the ID. Neither measures how long the worker ran. Watch **Export request** for the separate result.
 
-The tab sets a ten-second deadline for the receipt, including the response body. If the reply stalls, the job can still finish. The tab reads the same page once with a fresh ten-second deadline and looks for the original request ID without resubmitting. If that read fails, choose **Reload recent exports** or **Latest exports**. If you closed the tab, reopen the demo in the same browser. You’ll see the latest ten requests for that session. Choose **Older exports** to find an earlier request without submitting anything. **Latest exports** returns to the newest page. An empty list in another session tells you nothing about the original request.
+Before sending, the page puts the request ID in the address bar. Save that link. It identifies the request even if the reply stalls, the app restarts or ten newer exports arrive. The link alone doesn’t confirm acceptance. The tab waits up to ten seconds for the receipt, including its response body, then gives the exact lookup its own ten seconds. **Check this request again** repeats only the read.
+
+If you lost the link, reopen the demo in the same browser. **Latest exports** shows ten requests at a time. Choose **Older exports** to find an earlier one and **Open** to return to its link. Older versions without request links still have the list. An empty list in another session tells you nothing about the original request.
 
 The local worker goes from queued to success or failure. For other [SDK statuses](app/export-status.ts), the page keeps checking during startup, retry waits and cancellation requests. **Worker timed out** is a final run status. **Check again** only reads the same run. If the request lost its reply before you saw a receipt, follow the recovery steps below.
 
@@ -52,7 +54,7 @@ The local worker goes from queued to success or failure. For other [SDK statuses
 
 ## Break the connection after acceptance
 
-For a new test, stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Choose **December 2026** and **Generate CSV**. The worker accepts the request and drops the reply. Restart with `npm run dev` and reload in the same browser. Leave the picker on November. Choose **Recover request** on the `2026-12` row. Download the file and check the month in its 200 rows. Older copies without the picker support November only.
+For a new test, stop the demo and start it again with `DEMO_DROP_FIRST=1 npm run dev`. Choose **December 2026** and **Generate CSV**. The worker accepts the request and drops the reply. Restart with `npm run dev` and reopen the request link in the same browser. Choose **Recover request** on the `2026-12` row. Download the file and check the month in its 200 rows. Older copies without the picker support November only.
 
 The picker sets the month for the next new export. Recovery uses the saved month even after a restart. Reusing an ID for a different month returns HTTP 409. Both synthetic files are 4,107 bytes, so the route checks the digest for that request’s month.
 

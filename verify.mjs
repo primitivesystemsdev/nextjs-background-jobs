@@ -115,7 +115,12 @@ try {
   assert.equal(receipts()[0].month, "2026-12");
   const run = receipts()[0].run;
   await start();
+  const link = path + "&receipt=1";
+  const reopen = (cookie) => fetch(link, { headers: { cookie } });
+  assert.equal((await reopen(bob)).status, 404);
+  assert.equal((await reopen("")).status, 404);
   const list = await (await fetch(api, { headers: { cookie: alice } })).json();
+  assert.deepEqual(await (await reopen(alice)).json(), list);
   assert.ok(Number.isSafeInteger(list.exports[0].created));
   assert.equal(list.exports[0].month, "2026-12");
   assert.deepEqual(
@@ -142,6 +147,8 @@ try {
   await stop();
   paused = false;
   await start();
+  const reopened = await (await reopen(alice)).json();
+  assert.deepEqual(reopened.exports, [{ ...list.exports[0], run }]);
   let status;
   for (let i = 0; i < 100; i++) {
     status = await (await get(alice)).json();
