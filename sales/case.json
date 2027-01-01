@@ -1,0 +1,4 @@
+{
+  "input": { "batches": 21 },
+  "expected": { "totalCents": 10154 }
+}

@@ -6,8 +6,28 @@ month add up to? [buildReport](report.ts) uses the page’s own
 [synthetic](sample.json). This is a small calculation you could keep inline.
 
 Use Bash or Zsh in the starter root on a private development machine with
-Node 24.24+ on 24.x and npm 11. Skip this if you’re looking for a lost CSV.
-Check Recent exports in the original browser session.
+Node 24.24+ on 24.x. The npx commands below use npm 11. Skip this if you’re
+looking for a lost CSV. Check Recent exports in the original browser session.
+
+## Check one request offline
+
+In a fresh copy with [case.json](case.json), review [the test](case.test.mjs),
+[the request builder](handlers.mts) and the report above. Run this from the
+starter root without installing anything.
+
+```sh
+node --test sales/case.test.mjs
+```
+
+Expect one pass. The first 20 batches total 10,150 cents. Batch 21 adds
+just 4 cents, bringing the total to 10,154.
+
+Edit `sales/case.json` with a synthetic batch count (1–200) and a total you
+calculated independently. Try 3 and 324. Change only the answer to 325 and
+rerun to see the failure, then restore 324. Keep `sample.json` unchanged.
+
+The test checks which fields the route would send and runs the report in
+a Node thread with your permissions. It creates no queue or saved receipt.
 
 ## Check the entry without running it
 

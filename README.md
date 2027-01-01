@@ -6,11 +6,11 @@ This App Router starter uses the [Primitive TypeScript SDK](https://github.com/p
 
 **Missing a CSV receipt?** Reopen the original checkout in the same browser session. Read [Recent exports](#did-the-request-or-the-worker-time-out) first. **Generate CSV** starts a new request.
 
-**Already have a Next.js app?** [Choose a PostgreSQL worker, a self-hosted sales route or a Server Action](#choose-a-worker-for-an-existing-app) before installing app dependencies.
+**Already have a Next.js app?** [Compare `after()`, a PostgreSQL worker, a self-hosted sales route and a Server Action](#choose-a-worker-for-an-existing-app) before installing app dependencies.
 
 **Before installing app dependencies**, [check a paginated export](#what-if-the-table-shows-only-one-page) or [try the worker offline](#try-the-worker-offline). Use your own checkout or get a fresh copy with `create-next-app`.
 
-[Add up all 200 sales batches](sales/README.md) with the same helper the page uses. You can check the input and try a temporary worker before installing Next.js. For a single-file report, [keep a result to compare later](#does-your-report-return-json).
+[Check one sales request against a known answer](sales/README.md#check-one-request-offline) with Node alone. Change the batch count and expected total before installing Next.js. For a single-file report, [keep a result to compare later](#does-your-report-return-json).
 
 ## Run locally
 
@@ -76,6 +76,10 @@ A rejection on a later attempt cannot tell you what happened to the original. Ke
 ### Choose a worker for an existing app
 
 If you already sent a request, skip setup. Return to the original app, account and database. Use the same request ID. Never start another report to find the first one.
+
+For an optional log line that fits the route’s time limit, `after()` is enough. For a report, [simulate a restart](https://primitivesystemsdev.github.io/examples/after/) with **Stops after 202** and **Same account**. Both routes return 202, then the web process stops before the callback starts. Save the request before replying so a separate worker can pick it up.
+
+From the starter root, [run `node first-export.mjs` offline](#offline-csv-check). Look for `Request 1 is queued. The worker has not started.`
 
 | What the report needs | Where it runs | After a lost reply |
 | --- | --- | --- |
